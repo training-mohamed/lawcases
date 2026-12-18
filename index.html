@@ -257,6 +257,8 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <button id="backupBtn">نسخة احتياطية</button>
     <button id="restoreBtn">استرجاع نسخة</button>
   </div>
+  <div class="mini" id="backupHint" style="margin-top:8px"></div>
+  <button class="add" id="backupFileBtn" style="margin-top:8px">حفظ نسخة كملف على تليفونك</button>
   <div class="mini" style="margin-top:8px">لو تليفونك بيدعم المشاركة: بعد ما تدوس «نسخة احتياطية» هيطلعلك شيت المشاركة والملف جواه — اختار Instinct أو درايف أو واتساب وابعته. مفيش حاجة بتتبعت لوحدها، لازم انت تختار وتبعتها بنفسك.</div>
   <div class="mini" id="backupInfo" style="margin-top:12px"></div>
 
@@ -298,6 +300,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <button id="setBackupBtn">نسخة احتياطية</button>
     <button id="setRestoreBtn">استرجاع نسخة</button>
   </div>
+  <button class="add" id="setBackupFileBtn" style="margin-top:8px">حفظ نسخة كملف على تليفونك</button>
   <div class="mini" id="setBackupInfo" style="margin-top:10px"></div>
 
   <div class="secttl" style="margin-top:18px">النسخ على درايف</div>
@@ -862,6 +865,7 @@ function backupState() {
         'دوس على 🔔 فوق ← «نسخة احتياطية» عشان تحفظ كل الملفات في ملف واحد على تليفونك أو على درايف.';
     } else nudge.hidden = true;
   }
+  if (typeof backupLabels === 'function') backupLabels();
 }
 function backupFile() {
   const payload = { app: 'lawcases', v: 1, at: new Date().toISOString(), cases };
@@ -877,7 +881,7 @@ function backupDone() {
   try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
   backupState(); renderHome();
 }
-$('#backupBtn').addEventListener('click', async () => {
+async function localBackup() {
   const file = backupFile();
   const canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
   if (canShare) {
@@ -891,7 +895,39 @@ $('#backupBtn').addEventListener('click', async () => {
   }
   downloadFile(file); backupDone();
   if (!canShare) alert('الملف نزل على تليفونك.\nالمتصفح ده مش بيدعم المشاركة المباشرة، تقدر تبعته بنفسك من مجلد التنزيلات (مثلاً تبعته على Instinct أو ترفعه على درايف).');
-});
+}
+
+async function mainBackup() {
+  const acct = driveAccount || driveRemembered();
+  if (acct) { await driveBackupNow(); return; }
+  await localBackup();
+  if (!navigator.onLine) return;
+  if (confirm('النسخة دي اتحفظت على تليفونك.\n\nتحب تسجل دخول بحساب جوجل، عشان النسخ الجاية تروح على درايف في فولدر «القضايا» وتقدر ترجعها من أي تليفون؟')) {
+    driveBusy = true; driveRender();
+    try {
+      await driveConnect(true);
+      driveBusy = false; driveRender();
+      alert('تم تسجيل الدخول: ' + driveAccount.email + '\nدوس «نسخة احتياطية على درايف» عشان ترفع النسخة دلوقتي.');
+    } catch (e) {
+      driveBusy = false; driveRender();
+      alert('مقدرتش أسجل الدخول بجوجل.\n' + driveErrText(e));
+    }
+  }
+}
+
+function backupLabels() {
+  const acct = driveAccount || driveRemembered();
+  const label = acct ? 'نسخة احتياطية على درايف' : 'نسخة احتياطية على تليفونك';
+  ['#backupBtn', '#setBackupBtn'].forEach(sel => { const el = $(sel); if (el) el.textContent = label; });
+  const hint = $('#backupHint');
+  if (hint) hint.innerHTML = acct
+    ? 'النسخة هتروح على درايف الحساب: <b>' + esc(acct.email) + '</b> في فولدر «القضايا».<br>لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».'
+    : 'مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.<br>سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.';
+}
+
+$('#backupBtn').addEventListener('click', mainBackup);
+$('#backupFileBtn').addEventListener('click', localBackup);
+$('#setBackupFileBtn').addEventListener('click', localBackup);
 $('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
 $('#restoreInput').addEventListener('change', async e => {
   const f = (e.target.files || [])[0]; e.target.value = '';
@@ -953,6 +989,7 @@ function driveRender() {
   $$('.driveSignIn').forEach(el => { el.hidden = !!acct; });
   $$('.driveBtns').forEach(el => { el.hidden = !acct; });
   $$('.driveSwitchBtn').forEach(el => { el.hidden = !acct; });
+  if (typeof backupLabels === 'function') backupLabels();
 }
 
 function driveGis() {
@@ -1229,6 +1266,8 @@ const EN = {
   'لسه مش متصل بحساب جوجل.': 'Not signed in to a Google account yet.',
   'تسجيل الدخول بجوجل': 'Sign in with Google',
   'نسخة احتياطية على درايف': 'Back up to Drive',
+  'نسخة احتياطية على تليفونك': 'Back up to your phone',
+  'حفظ نسخة كملف على تليفونك': 'Save a backup file to your phone',
   'استرجاع من درايف': 'Restore from Drive',
   'تغيير الحساب': 'Change account',
   'النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.':
@@ -1357,6 +1396,13 @@ const FR = [
   ['التخزين محمي: المتصفح مش هيمسح ملفاتك من نفسه.', 'Storage is protected: the browser will not clear your files on its own.'],
   ['التخزين مش محمي بالكامل — اعمل نسخة احتياطية كل فترة.', 'Storage is not fully protected — back up every so often.'],
   ['يوم/شهر/سنة', 'day/month/year'],
+  ['النسخة دي اتحفظت على تليفونك.', 'That backup was saved on your phone.'],
+  ['تحب تسجل دخول بحساب جوجل، عشان النسخ الجاية تروح على درايف في فولدر «القضايا» وتقدر ترجعها من أي تليفون؟', 'Do you want to sign in with Google so future backups go to Drive in the «القضايا» folder and can be restored on any phone?'],
+  ['دوس «نسخة احتياطية على درايف» عشان ترفع النسخة دلوقتي.', 'Tap "Back up to Drive" to upload it now.'],
+  ['النسخة هتروح على درايف الحساب: ', 'This backup goes to the Drive account: '],
+  ['لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».', 'If you would rather have a file on your phone, tap "Save a backup file to your phone".'],
+  ['مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.', 'Not signed in to Google, so the backup saves as a file on your phone.'],
+  ['سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.', 'Sign in with Google from Settings or here and it will go to Drive instead.'],
   ['مستحق', 'Due']
 ];
 function frag(s) {
