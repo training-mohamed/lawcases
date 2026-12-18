@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar-EG" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -462,7 +462,7 @@ function decorateDates(root) {
   (root || document).querySelectorAll('input[type=date]').forEach(inp => {
     if (inp.dataset.dt) { if (inp._sync) inp._sync(); return; }
     inp.dataset.dt = '1';
-    inp.type = 'text'; inp.setAttribute('readonly', 'readonly'); inp.tabIndex = -1;
+    inp.setAttribute('lang', 'ar-EG');
     const wrap = document.createElement('div');
     wrap.className = 'dt';
     inp.parentNode.insertBefore(wrap, inp);
@@ -498,11 +498,10 @@ function decorateDates(root) {
       inp.dispatchEvent(new Event('change', { bubbles: true }));
       sync();
     };
-    lab.addEventListener('click', function () { if (!inp.value) { dpOpen(inp, lab); } });
     lab.addEventListener('blur', commit);
     lab.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); lab.blur(); } });
     ico.style.pointerEvents = 'auto'; ico.style.cursor = 'pointer';
-    ico.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); dpOpen(inp, ico); });
+    ico.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); try { if (inp.showPicker) { inp.showPicker(); } else { inp.click(); } } catch (e) { try { inp.click(); } catch (e2) {} } });
     sync();
   });
 }
@@ -1676,8 +1675,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v55';
-const APP_VERSION = 55;
+const BUILD = 'lawcases-v56';
+const APP_VERSION = 56;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
