@@ -124,16 +124,17 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
-.dpick{position:fixed; z-index:300; background:#fff; border:1px solid #e6dbe2; border-radius:14px; box-shadow:0 10px 34px rgba(0,0,0,.20); padding:10px; width:268px; direction:rtl}
-.dph{display:flex; align-items:center; justify-content:space-between; margin-bottom:6px}
-.dpt{font-weight:700; font-size:13px; color:#B00A60}
-.dpn{border:0; background:#f7eef3; border-radius:8px; width:30px; height:28px; font-size:16px; color:#B00A60; cursor:pointer}
+.dpick{position:fixed; z-index:300; background:#fff; border:1px solid #eceff1; border-radius:18px; box-shadow:0 12px 40px rgba(0,0,0,.22); padding:14px 14px 10px; direction:rtl; box-sizing:border-box}
+.dph{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+.dpt{font-weight:700; font-size:15px; color:#202124}
+.dpn{border:0; background:#f1f3f4; border-radius:50%; width:40px; height:40px; font-size:18px; color:#3c4043; cursor:pointer; line-height:1}
 .dpg{display:grid; grid-template-columns:repeat(7,1fr); gap:2px}
-.dpw{font-size:10px; color:#8a8a8a; text-align:center; padding:2px 0}
-.dpd{border:0; background:transparent; border-radius:8px; height:30px; font-size:12.5px; color:#151515; cursor:pointer}
-.dpd.sel{background:#B00A60; color:#fff}
-.dpf{display:flex; justify-content:space-between; margin-top:8px; gap:8px}
-.dpf button{border:1px solid #e0d3da; background:#fff; border-radius:8px; padding:6px 10px; font-size:12px; color:#151515; cursor:pointer}
+.dpw{font-size:11px; color:#5f6368; text-align:center; padding:4px 0 6px}
+.dpd{border:0; background:transparent; border-radius:50%; height:40px; font-size:14px; color:#202124; cursor:pointer; line-height:1; padding:0}
+.dpd.today{box-shadow:inset 0 0 0 1.5px #B00A60; color:#B00A60; font-weight:700}
+.dpd.sel{background:#B00A60; color:#fff; font-weight:700}
+.dpf{display:flex; justify-content:space-between; margin-top:10px; gap:8px}
+.dpf button{border:1px solid #dadce0; background:#fff; border-radius:10px; padding:10px 16px; font-size:13px; color:#202124; cursor:pointer}
 .cal{border:0; background:transparent; padding:3px; display:grid; place-items:center; cursor:pointer; flex:0 0 auto}
 .cal:active{opacity:.6}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
@@ -269,6 +270,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="btns col" style="margin:10px 14px 0">
     <button id="casePdfShare">مشاركة الملف PDF</button>
     <button id="casePdfSave">حفظ الملف على الجهاز</button>
+    <button id="caseCalAll">أضف كل مواعيد الملف لتقويم الجوال</button>
   </div>
   <div class="sheet">
     <div class="head">
@@ -751,8 +753,7 @@ function renderSessions() {
     });
     d.querySelector('[data-act="calSess"]').addEventListener('click', () => {
       if (!s.date) { alert('اكتب تاريخ الجلسة الأول.'); return; }
-      downloadICS('جلسة-' + (c.caseNumber || 'قضية') + '-' + fmtFile(s.date) + '.ics', [sessionEvent(c, s)]);
-      alert('نزل ملف الجلسة. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(s.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
+      addToPhoneCal(sessionEvent(c, s), 'جلسة-' + (c.caseNumber || 'قضية') + '-' + fmtFile(s.date) + '.ics');
     });
     d.querySelector('[data-act="delSess"]').addEventListener('click', () => {
       if (!confirm('تحذف الجلسة دي؟')) return;
@@ -1001,8 +1002,7 @@ function renderActions() {
     });
     d.querySelector('[data-act="calAct"]').addEventListener('click', () => {
       if (!a.date) { alert('اكتب تاريخ الإجراء الأول.'); return; }
-      downloadICS('إجراء-' + (c.caseNumber || 'قضية') + '-' + fmtFile(a.date) + '.ics', [actionEvent(c, a)]);
-      alert('نزل ملف الإجراء. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(a.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
+      addToPhoneCal(actionEvent(c, a), 'إجراء-' + (c.caseNumber || 'قضية') + '-' + fmtFile(a.date) + '.ics');
     });
     d.querySelector('[data-act="delAct"]').addEventListener('click', () => {
       if (!confirm('تحذف الإجراء ده؟')) return;
@@ -1389,7 +1389,9 @@ function dpOpen(inp, anchor) {
     for (const w of WD) h += '<div class="dpw">' + w + '</div>';
     for (let i = 0; i < off; i++) h += '<div></div>';
     for (let d = 1; d <= days; d++) {
-      const on = (sel && p0[0] === String(y) && Number(p0[1]) === m && sel === d) ? ' sel' : '';
+      const td = new Date();
+      const isToday = (td.getFullYear() === y && td.getMonth() + 1 === m && td.getDate() === d);
+      const on = (sel && p0[0] === String(y) && Number(p0[1]) === m && sel === d) ? ' sel' : (isToday ? ' today' : '');
       h += '<button type="button" class="dpd' + on + '" data-d="' + d + '">' + d + '</button>';
     }
     h += '</div><div class="dpf"><button type="button" class="dpclear" data-clear="1">مسح</button><button type="button" class="dpclose" data-close="1">إغلاق</button></div>';
@@ -1422,9 +1424,20 @@ function dpOpen(inp, anchor) {
     el.querySelector('[data-close]').addEventListener('click', dpClose);
   }
   draw();
+  let cm = 37.8;
+  try {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:1cm;height:1px';
+    document.body.appendChild(probe);
+    cm = probe.getBoundingClientRect().width || cm;
+    probe.remove();
+  } catch (e) {}
+  const safeLeft = cm + 4;
+  const maxW = Math.max(220, window.innerWidth - safeLeft - 12);
+  el.style.width = Math.min(320, maxW) + 'px';
   const r = anchor.getBoundingClientRect();
   const w = el.offsetWidth, h = el.offsetHeight;
-  let left = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w));
+  let left = Math.max(safeLeft, Math.min(window.innerWidth - w - 8, r.right - w));
   let top = r.bottom + 6;
   if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
   el.style.left = left + 'px';
@@ -1437,6 +1450,27 @@ document.addEventListener('click', function (e) {
   dpClose();
 });
 /* ---------- case PDF (share / save) ---------- */
+function gcalLink(ev) {
+  const ymd = String(ev && ev.date ? ev.date : '').split('-').join('');
+  if (ymd.length !== 8) return '';
+  const q = [];
+  q.push('action=TEMPLATE');
+  q.push('text=' + encodeURIComponent(ev.summary || 'موعد'));
+  q.push('dates=' + ymd + 'T090000/' + ymd + 'T100000');
+  q.push('details=' + encodeURIComponent(ev.description || ''));
+  q.push('location=' + encodeURIComponent(ev.location || ''));
+  q.push('ctz=Africa/Cairo');
+  return 'https://calendar.google.com/calendar/render?' + q.join('&');
+}
+function addToPhoneCal(ev, icsName) {
+  const url = gcalLink(ev);
+  let w = null;
+  if (url) { try { w = window.open(url, '_blank'); } catch (e) { w = null; } }
+  if (!w) {
+    downloadICS(icsName, [ev]);
+    alert('نزل ملف التقويم على تليفونك. افتحه من التنزيلات ← «إضافة إلى التقويم».');
+  }
+}
 function pdfSafeName(c) {
   const bits = [];
   if (c.caseNumber) bits.push('قضية-' + String(c.caseNumber));
@@ -1628,12 +1662,22 @@ async function pdfCaseAction(share) {
     if (btn) { btn.disabled = false; btn.textContent = old; }
   }
 }
+$('#caseCalAll').addEventListener('click', function () {
+  const c = cur(); if (!c) return;
+  const evs = [];
+  for (const s of (c.sessions || [])) { if (s.date) evs.push(sessionEvent(c, s)); }
+  for (const a of (c.actions || [])) { if (a.date) evs.push(actionEvent(c, a)); }
+  for (const r of (c.reminders || [])) { if (r.date && !r.done) evs.push(reminderEvent(c, r)); }
+  if (!evs.length) { alert('مفيش مواعيد في الملف ده لسه.'); return; }
+  downloadICS('مواعيد-' + (c.caseNumber || 'قضية') + '-' + fmtFile(todayISO()) + '.ics', evs);
+  alert('نزل ملف فيه ' + evs.length + ' موعد. افتحه ← «إضافة إلى التقويم» وهيتحطوا كلهم مرة واحدة، وكل موعد معاه تنبيه قبلها بيوم.');
+});
 $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); });
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v54';
-const APP_VERSION = 54;
+const BUILD = 'lawcases-v55';
+const APP_VERSION = 55;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -2257,6 +2301,7 @@ const FR = [
   ['الإصدار ', 'Version '],
   ['تحقق من التحديث', 'Check for update'],
   ['مشاركة الملف PDF', 'Share case as PDF'],
+  ['أضف كل مواعيد الملف لتقويم الجوال', 'Add all case dates to phone calendar'],
   ['حفظ الملف على الجهاز', 'Save case to device'],
   ['بيتجهز…', 'Preparing…'],
   ['لو التطبيق مش واخد آخر تحديث، دوس هنا: بيمسح الكاش ويجيب النسخة الجديدة.', 'If the app is not on the latest version, tap here: it clears the cache and loads the new one.'],
