@@ -1,6 +1,16 @@
 <!doctype html>
 <html lang="ar-EG" dir="rtl">
 <head>
+<script>(function(){
+  function spare(){ try { history.pushState({ lc: 'spare' }, ''); } catch (e) {} }
+  try {
+    if (!history.state || !history.state.lc) { history.replaceState({ lc: 'base' }, ''); }
+    if (!history.state || history.state.lc !== 'spare') { spare(); }
+  } catch (e) {}
+  window.addEventListener('popstate', function () {
+    if (!window.__lcReady) { spare(); }
+  });
+})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ملفات القضايا</title>
@@ -116,8 +126,8 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
   font:inherit; font-size:13px; padding:3px 0; outline:none; -webkit-appearance:none; appearance:none}
 .dt input[type=date]::-webkit-datetime-edit{color:transparent}
 .dt input[type=date]::-webkit-calendar-picker-indicator{display:none}
-.dt .dti{position:absolute; left:0; top:50%; transform:translateY(-50%); width:15px; height:15px; opacity:.45; pointer-events:none; display:block}
-.dt .dtv{position:absolute; right:0; left:21px; font-size:12.5px; color:#151515; pointer-events:none;
+.dt .dti{position:absolute; left:0; top:50%; transform:translateY(-50%); width:19px; height:19px; opacity:1; pointer-events:none; display:block}
+.dt .dtv{position:absolute; right:0; left:26px; font-size:12.5px; color:#151515; pointer-events:none;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .dt .dtv.empty{color:#9a9a9a; font-size:11.5px}
 .dt input.dtnative{position:fixed; top:-2000px; left:-2000px; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0}
@@ -215,7 +225,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
 </style>
 </head>
 <body>
-<script>(function(){try{if(!history.state||!history.state.lc){history.replaceState({lc:'base'},'');}if(!history.state||history.state.lc!=='spare'){history.pushState({lc:'spare'},'');}}catch(e){}})();</script>
 <section id="home" class="view">
   <div class="topbar">
     <div class="brand">
@@ -473,8 +482,8 @@ function decorateDates(root) {
     lab.setAttribute('inputmode', 'numeric'); lab.setAttribute('autocomplete', 'off');
     wrap.appendChild(lab);
     const ico = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    ico.setAttribute('class', 'dti'); ico.setAttribute('viewBox', '0 0 24 24');
-    ico.setAttribute('fill', 'none'); ico.setAttribute('stroke', '#151515');
+    ico.setAttribute('class', 'dti'); ico.setAttribute('viewBox', '0 0 24 24'); ico.setAttribute('width', '19'); ico.setAttribute('height', '19');
+    ico.setAttribute('fill', 'none'); ico.setAttribute('stroke', '#D32F2F');
     ico.setAttribute('stroke-width', '1.8'); ico.setAttribute('stroke-linecap', 'round');
     ico.innerHTML = '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/>';
     wrap.appendChild(ico);
@@ -933,6 +942,7 @@ function navClose() {
 }
 function navBack() { navClose(); }
 window.addEventListener('popstate', () => {
+  if (!window.__lcReady) return;
   const wasOpen = !!navTop();
   if (!wasOpen) {
     let pending = null;
@@ -1675,8 +1685,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v58';
-const APP_VERSION = 58;
+const BUILD = 'lawcases-v59';
+const APP_VERSION = 59;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -2435,6 +2445,7 @@ function applyFs(v) {
   try { history.replaceState({ lc: 0 }, ''); } catch (e) {}
   renderHome();
   try { restoreNav(); } catch (e) {}
+  window.__lcReady = true;
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
   backupState();
