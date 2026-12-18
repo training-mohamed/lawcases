@@ -108,6 +108,17 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .viewer .vbar{display:flex; gap:10px; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); justify-content:center}
 .viewer .vbar button{border:0; border-radius:10px; padding:12px 22px; font-size:14px; background:#fff; cursor:pointer}
 .viewer .vbar .del{background:var(--pink); color:#fff}
+.dt{position:relative; display:flex; align-items:center; flex:1; min-width:0}
+.f .dt,.sess .sh .dt{flex:1 1 auto}
+.rem .dt{flex:0 0 104px; width:104px}
+.dt input[type=date]{flex:1; min-width:0; border:0; background:transparent; color:transparent;
+  font:inherit; font-size:13px; padding:3px 0; outline:none; -webkit-appearance:none; appearance:none}
+.dt input[type=date]::-webkit-datetime-edit{color:transparent}
+.dt input[type=date]::-webkit-calendar-picker-indicator{display:none}
+.dt .dti{position:absolute; left:0; top:50%; transform:translateY(-50%); width:15px; height:15px; opacity:.45; pointer-events:none; display:block}
+.dt .dtv{position:absolute; right:0; left:21px; font-size:12.5px; color:#151515; pointer-events:none;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dt .dtv.empty{color:#9a9a9a; font-size:11.5px}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
 .btns{display:flex; gap:8px; margin-top:10px}
 .btns button{flex:1; border:1px solid #e0d3da; background:#fff; border-radius:10px; padding:11px; font-size:13px; cursor:pointer}
@@ -218,6 +229,34 @@ const $$ = s => [...document.querySelectorAll(s)];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const fmtD = iso => { if (!iso) return ''; const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; };
+function decorateDates(root) {
+  (root || document).querySelectorAll('input[type=date]').forEach(inp => {
+    if (inp.dataset.dt) { if (inp._sync) inp._sync(); return; }
+    inp.dataset.dt = '1';
+    const wrap = document.createElement('div');
+    wrap.className = 'dt';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const lab = document.createElement('span');
+    lab.className = 'dtv';
+    wrap.appendChild(lab);
+    const ico = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ico.setAttribute('class', 'dti'); ico.setAttribute('viewBox', '0 0 24 24');
+    ico.setAttribute('fill', 'none'); ico.setAttribute('stroke', '#151515');
+    ico.setAttribute('stroke-width', '1.8'); ico.setAttribute('stroke-linecap', 'round');
+    ico.innerHTML = '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/>';
+    wrap.appendChild(ico);
+    const sync = () => {
+      const v = inp.value;
+      lab.textContent = v ? fmtD(v) : 'يوم/شهر/سنة';
+      lab.classList.toggle('empty', !v);
+    };
+    inp._sync = sync;
+    inp.addEventListener('input', sync);
+    inp.addEventListener('change', sync);
+    sync();
+  });
+}
 const norm = s => (s == null ? '' : String(s)).toLowerCase()
   .replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
   .replace(/\s+/g, ' ').trim();
@@ -378,7 +417,7 @@ function openCase(id) {
   const c = cur(); if (!c) return;
   $('#home').hidden = true; $('#reminders').hidden = true; $('#sheet').hidden = false;
   $$('#sheet [data-k]').forEach(inp => { inp.value = c[inp.dataset.k] || ''; autoGrow(inp); });
-  renderSessions(); renderDocs(); renderCaseRems();
+  renderSessions(); renderDocs(); renderCaseRems(); decorateDates($('#sheet'));
   window.scrollTo(0, 0);
 }
 function autoGrow(t) { if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = Math.max(30, t.scrollHeight) + 'px'; } }
@@ -410,6 +449,7 @@ function renderSessions() {
       c.sessions = c.sessions.filter(x => x.id !== s.id); saveNow(); renderSessions();
     });
     box.appendChild(d);
+    decorateDates(d);
     d.querySelectorAll('textarea').forEach(autoGrow);
   });
 }
@@ -439,7 +479,7 @@ function renderCaseRems() {
     d.addEventListener('input', e => { const f = e.target.dataset.f; if (!f) return; r[f] = e.target.value; saveSoon(); });
     d.addEventListener('change', () => renderCaseRems());
     d.querySelector('[data-act="delRem"]').addEventListener('click', () => {
-      c.reminders = c.reminders.filter(x => x.id !== r.id); saveNow(); renderCaseRems(); renderHome();
+      c.reminders = c.reminders.filter(x => x.id !== r.id); saveNow(); renderCaseRems(); decorateDates($('#sheet')); renderHome();
     });
     box.appendChild(d);
   });
@@ -528,7 +568,7 @@ $('#addSess').addEventListener('click', () => {
   const c = cur(); if (!c) return;
   c.sessions = c.sessions || [];
   c.sessions.push({ id: uid(), date: todayISO(), done: '', notes: '' });
-  saveNow(); renderSessions();
+  saveNow(); renderSessions(); decorateDates($('#sessList'));
   const nodes = $('#sessList').querySelectorAll('textarea'); if (nodes.length) nodes[nodes.length - 1].focus();
 });
 
@@ -574,7 +614,7 @@ $('#addRem').addEventListener('click', () => {
   const c = cur(); if (!c) return;
   c.reminders = c.reminders || [];
   c.reminders.push({ id: uid(), date: todayISO(), note: '', done: false });
-  saveNow(); renderCaseRems(); renderHome();
+  saveNow(); renderCaseRems(); decorateDates($('#sheet')); renderHome();
   const rows = $('#remList').querySelectorAll('input[type=text]');
   if (rows.length) rows[rows.length - 1].focus();
 });
