@@ -260,7 +260,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <button id="restoreBtn">استرجاع نسخة</button>
   </div>
   <div class="mini" id="backupHint" style="margin-top:8px"></div>
-  <button class="add" id="backupFileBtn" style="margin-top:8px">حفظ نسخة كملف على تليفونك</button>
   <div class="mini" style="margin-top:8px">لو تليفونك بيدعم المشاركة: بعد ما تدوس «نسخة احتياطية» هيطلعلك شيت المشاركة والملف جواه — اختار Instinct أو درايف أو واتساب وابعته. مفيش حاجة بتتبعت لوحدها، لازم انت تختار وتبعتها بنفسك.</div>
   <div class="mini" id="backupInfo" style="margin-top:12px"></div>
 
@@ -927,12 +926,11 @@ function backupLabels() {
   const hint = $('#backupHint');
   const F = (typeof frag === 'function') ? frag : (x => x);
   if (hint) hint.innerHTML = acct
-    ? F('النسخة هتروح على درايف الحساب: ') + '<b>' + esc(acct.email) + '</b> ' + F('في فولدر «القضايا».') + '<br>' + F('لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».')
+    ? F('النسخة هتروح على درايف الحساب: ') + '<b>' + esc(acct.email) + '</b> ' + F('في فولدر «القضايا».') + '<br>' + F('لو عايز ملف على تليفونك، تلاقيه في الإعدادات: «حفظ نسخة كملف على تليفونك».')
     : F('مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.') + '<br>' + F('سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.');
 }
 
 $('#backupBtn').addEventListener('click', mainBackup);
-$('#backupFileBtn').addEventListener('click', localBackup);
 $('#setBackupFileBtn').addEventListener('click', localBackup);
 $('#setRestoreFileBtn').addEventListener('click', () => $('#restoreInput').click());
 diagLine(canShareFiles(new File(['x'], 't.json', { type: 'application/json' })));
@@ -1419,7 +1417,7 @@ const FR = [
   ['تحب تسجل دخول بحساب جوجل، عشان النسخ الجاية تروح على درايف في فولدر «القضايا» وتقدر ترجعها من أي تليفون؟', 'Do you want to sign in with Google so future backups go to Drive in the «القضايا» folder and can be restored on any phone?'],
   ['دوس «نسخة احتياطية على درايف» عشان ترفع النسخة دلوقتي.', 'Tap "Back up to Drive" to upload it now.'],
   ['النسخة هتروح على درايف الحساب: ', 'This backup goes to the Drive account: '],
-  ['لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».', 'If you would rather have a file on your phone, tap "Save a backup file to your phone".'],
+  ['لو عايز ملف على تليفونك، تلاقيه في الإعدادات: «حفظ نسخة كملف على تليفونك».', 'For a file on your phone, it is in Settings: "Save a backup file to your phone".'],
   ['مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.', 'Not signed in to Google, so the backup saves as a file on your phone.'],
   ['سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.', 'Sign in with Google from Settings or here and it will go to Drive instead.'],
   ['في فولدر «القضايا».', 'in the «القضايا» folder.'],
