@@ -139,6 +139,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button class="x" id="clearQ" hidden aria-label="مسح">×</button>
   </div>
 
+  <div class="due" id="backupNudge" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
   <div class="due" id="spaceWarn" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
   <div class="due" id="dueBanner" hidden></div>
   <div class="list" id="list"></div>
@@ -201,6 +202,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button id="backupBtn">نسخة احتياطية</button>
     <button id="restoreBtn">استرجاع نسخة</button>
   </div>
+  <div class="mini" id="backupInfo" style="margin-top:12px"></div>
   <div class="mini" id="spaceInfo" style="margin-top:10px"></div>
   <input id="restoreInput" type="file" accept="application/json,.json" hidden>
 </section>
@@ -356,6 +358,7 @@ function renderHome() {
   else if (total === 0) { $('#empty').innerHTML = 'مفيش ملفات لسه.<br>دوس على <b>+</b> تحت عشان تضيف أول قضية.'; }
   $('#empty').hidden = !((total === 0) || (needle && !list.length));
 
+  backupState();
   const due = allReminders().filter(x => isDue(x.r));
   const badge = $('#bellBadge');
   badge.hidden = due.length === 0; badge.textContent = due.length;
@@ -463,6 +466,7 @@ function renderReminders() {
   });
   const note = $('#notifNote');
   storageInfo();
+  backupState();
   if (!('Notification' in window)) note.textContent = 'المتصفح ده مش بيدعم التنبيهات. التذكيرات هتظهرلك جوه التطبيق.';
   else if (Notification.permission === 'granted') note.textContent = 'التنبيهات شغالة والتطبيق مفتوح. لما تقفله، التذكيرات المستحقة هتظهرلك أول ما تفتحه.';
   else if (Notification.permission === 'denied') note.textContent = 'التنبيهات مرفوضة من إعدادات المتصفح. التذكيرات هتظهرلك جوه التطبيق.';
@@ -596,33 +600,65 @@ function checkNotifications(force) {
   });
 }
 
-/* ---------- backup ---------- */
+/* ---------- backup / restore ---------- */
+const BACKUP_KEY = 'lc.lastBackup';
+const lastBackup = () => { const v = localStorage.getItem(BACKUP_KEY); return v ? Number(v) : 0; };
+function fmtWhen(ts) {
+  const d = new Date(ts), p = n => String(n).padStart(2, '0');
+  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function backupState() {
+  const info = $('#backupInfo'), nudge = $('#backupNudge');
+  const ts = lastBackup();
+  const photos = cases.reduce((n, c) => n + (c.docs || []).length, 0);
+  if (info) info.innerHTML = ts
+    ? 'آخر نسخة احتياطية: ' + fmtWhen(ts) + '<br>' + cases.length + ' ملف و' + photos + ' صورة محفوظين على الجهاز.'
+    : 'لسه معملتش نسخة احتياطية.' + (cases.length ? ' لو التطبيق اتمسح، كل الملفات هتضيع.' : '');
+  if (nudge) {
+    const days = ts ? (Date.now() - ts) / 86400000 : 999;
+    if (cases.length && days >= 7) {
+      nudge.hidden = false;
+      nudge.innerHTML = '<b>' + (ts ? 'بقالك ' + Math.floor(days) + ' يوم من غير نسخة احتياطية' : 'معملتش نسخة احتياطية لسه') + '</b><br>' +
+        'دوس على 🔔 فوق ← «نسخة احتياطية» عشان تحفظ كل الملفات في ملف واحد على تليفونك أو على درايف.';
+    } else nudge.hidden = true;
+  }
+}
 $('#backupBtn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({ app: 'lawcases', v: 1, at: new Date().toISOString(), cases }, null, 1)], { type: 'application/json' });
+  const payload = { app: 'lawcases', v: 1, at: new Date().toISOString(), cases };
+  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'قضايا-نسخة-' + todayISO() + '.json';
+  a.download = 'cases-backup-' + todayISO() + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
+  backupState(); renderHome();
 });
 $('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
 $('#restoreInput').addEventListener('change', async e => {
   const f = (e.target.files || [])[0]; e.target.value = '';
   if (!f) return;
+  let incoming = null;
   try {
     const data = JSON.parse(await f.text());
-    const incoming = Array.isArray(data) ? data : (data.cases || []);
-    if (!incoming.length) throw new Error('empty');
-    let added = 0, updated = 0;
+    incoming = Array.isArray(data) ? data : (data && data.app === 'lawcases' ? data.cases : null);
+  } catch (err) { incoming = null; }
+  if (!incoming || !incoming.length) { alert('الملف مش نسخة احتياطية من التطبيق ده.'); return; }
+  const photos = incoming.reduce((n, c) => n + ((c.docs || []).length), 0);
+  const ok = confirm('هيتم استرجاع ' + incoming.length + ' ملف فيه ' + photos + ' صورة من النسخة الاحتياطية.\n\nكل الملفات اللي على التطبيق دلوقتي (' + cases.length + ' ملف) هتتمسح وتتبدل باللي في النسخة. متأكد؟');
+  if (!ok) return;
+  try {
+    for (const c of cases.slice()) { try { await Store.del(c.id); } catch (err) {} }
+    cases = [];
     for (const c of incoming) {
       if (!c || !c.id) continue;
-      const i = cases.findIndex(x => x.id === c.id);
-      if (i >= 0) { cases[i] = c; updated++; } else { cases.push(c); added++; }
-      await Store.put(c);
+      c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || [];
+      cases.push(c); await Store.put(c);
     }
-    renderHome();
-    alert('تم الاسترجاع: ' + added + ' ملف جديد، ' + updated + ' ملف اتحدّث.');
-  } catch (err) { alert('الملف مش مقروء. اتأكد إنه نسخة احتياطية من التطبيق ده.'); }
+    $('#sheet').hidden = true; $('#home').hidden = false;
+    renderHome(); backupState();
+    alert('تم الاسترجاع: ' + cases.length + ' ملف.');
+  } catch (err) { alert('حصلت مشكلة في الاسترجاع. جرب تاني.'); }
 });
 
 /* ---------- start ---------- */
@@ -632,6 +668,7 @@ $('#restoreInput').addEventListener('change', async e => {
   renderHome();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
+  backupState();
   checkNotifications(false);
   setInterval(() => checkNotifications(false), 60000);
   if ('serviceWorker' in navigator) {
