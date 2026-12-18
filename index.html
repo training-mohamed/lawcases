@@ -1244,7 +1244,7 @@ const EN = {
   'أكبر': 'Larger',
   'الخط بيتغير في التطبيق كله، والاختيار بيفضل محفوظ.': 'The text size changes across the whole app and the choice is remembered.',
   'النسخ الاحتياطي': 'Backup',
-  '› رجوع': '‹ Back',
+  '› رجوع': 'Back',
   'الإعدادات': 'Settings',
   'شعار المكتب': 'Office logo',
   'ابحث برقم الدعوى أو الموكل أو المدعي أو المدعي عليه': 'Search by case number, client, plaintiff or defendant',
@@ -1405,12 +1405,12 @@ function applyLang(v) {
   document.documentElement.setAttribute('dir', LANG === 'en' ? 'ltr' : 'rtl');
   lsSet(LANG_KEY, LANG);
   $$('.langbtn').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
-  langWalk(document.body);
   if (typeof driveRender === 'function') driveRender();
-  if (typeof langWalk === 'function') langWalk(document.body);
   if (typeof backupState === 'function') backupState();
   if (typeof renderHome === 'function') renderHome();
   if (typeof renderReminders === 'function' && !$('#reminders').hidden) renderReminders();
+  langWalk(document.body);
+  setTimeout(() => langWalk(document.body), 0);
 }
 let langObserver = null;
 const rawAlert = window.alert.bind(window), rawConfirm = window.confirm.bind(window);
