@@ -646,6 +646,7 @@ function esc(s) { return (s == null ? '' : String(s)).replace(/[&<>"]/g, m => ({
 
 /* ---------- case sheet ---------- */
 function openCase(id) {
+  if ($('#sheet').hidden) navPush();
   currentId = id;
   const c = cur(); if (!c) return;
   $('#home').hidden = true; $('#reminders').hidden = true; $('#sheet').hidden = false;
@@ -843,12 +844,37 @@ function paintDayList() {
   const list = upcomingSessions(c => dayKey(c.sessionDay) === dayPick);
   renderSessionRows('#dayList', list, 'مفيش جلسات قدام على يوم ' + DAY_NAMES[dayPick - 1] + ' في أي ملف.');
 }
+/* ---------- phone back button (Android) ---------- */
+let navDepth = 0;
+function navPush() { navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
+function navTop() {
+  const cam = $('#camView'); if (cam && !cam.hidden) return 'cam';
+  const dc = $('#docChoice'); if (dc && !dc.hidden) return 'docChoice';
+  const dl = $('#driveList'); if (dl && !dl.hidden) return 'driveList';
+  const st = $('#settings'); if (st && !st.hidden) return 'settings';
+  const rm = $('#reminders'); if (rm && !rm.hidden) return 'reminders';
+  const dv = $('#dayView'); if (dv && !dv.hidden) return 'dayView';
+  const sh = $('#sheet'); if (sh && !sh.hidden) return 'sheet';
+  return '';
+}
+function navClose() {
+  const top = navTop();
+  if (!top) return false;
+  if (top === 'cam') { camStop(); return true; }
+  if (top === 'docChoice') { $('#docChoice').hidden = true; return true; }
+  if (top === 'driveList') { $('#driveList').hidden = true; return true; }
+  if (top === 'sheet') { try { saveNow(); } catch (e) {} }
+  showView('#home'); renderHome(); window.scrollTo(0, 0);
+  return true;
+}
+function navBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) {} } navClose(); }
+window.addEventListener('popstate', () => { if (navDepth > 0) navDepth--; navClose(); });
 function showView(id) {
   ['#home', '#sheet', '#reminders', '#settings', '#dayView'].forEach(sel => { const el = $(sel); if (el) el.hidden = (sel !== id); });
   window.scrollTo(0, 0);
 }
-$('#openToday').addEventListener('click', () => { showView('#dayView'); paintDaySeg(); paintDayList(); });
-$('#backDay').addEventListener('click', () => { showView('#home'); renderHome(); });
+$('#openToday').addEventListener('click', () => { navPush(); showView('#dayView'); paintDaySeg(); paintDayList(); });
+$('#backDay').addEventListener('click', () => { navBack(); });
 
 function renderActions() {
   const c = cur(); if (!c) return;
@@ -985,16 +1011,16 @@ $('#fab').addEventListener('click', async () => {
   const first = $('#sheet [data-k="caseNumber"]'); if (first) setTimeout(() => first.focus(), 120);
 });
 
-$('#back').addEventListener('click', () => { saveNow(); $('#sheet').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0); });
-$('#back2').addEventListener('click', () => { $('#reminders').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0); });
-$('#bell').addEventListener('click', renderReminders);
+$('#back').addEventListener('click', () => { navBack(); });
+$('#back2').addEventListener('click', () => { navBack(); });
+$('#bell').addEventListener('click', () => { navPush(); renderReminders(); });
 
 $('#delCase').addEventListener('click', async () => {
   const c = cur(); if (!c) return;
   if (!confirm('تحذف الملف بالكامل؟ مش هينفع ترجع.')) return;
   await Store.del(c.id);
   cases = cases.filter(x => x.id !== c.id);
-  currentId = null; $('#sheet').hidden = true; $('#home').hidden = false; renderHome();
+  currentId = null; navBack();
 });
 
 $('#sheet').addEventListener('input', e => {
@@ -1014,12 +1040,12 @@ $('#addSess').addEventListener('click', () => {
   const nodes = $('#sessList').querySelectorAll('textarea'); if (nodes.length) nodes[nodes.length - 1].focus();
 });
 
-$('#addDoc').addEventListener('click', () => { $('#docChoice').hidden = false; });
-$('#docChoiceClose').addEventListener('click', () => { $('#docChoice').hidden = true; });
+$('#addDoc').addEventListener('click', () => { navPush(); $('#docChoice').hidden = false; });
+$('#docChoiceClose').addEventListener('click', () => { navBack(); });
 $('#docCamBtn').addEventListener('click', camOpen);
-$('#camClose').addEventListener('click', camStop);
+$('#camClose').addEventListener('click', () => { navBack(); });
 $('#camShutter').addEventListener('click', camShoot);
-document.addEventListener('visibilitychange', () => { if (document.hidden && camStream) camStop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && camStream) navBack(); });
 
 let camStream = null;
 function camStop() {
@@ -1031,9 +1057,10 @@ function camStop() {
 function camFail(text) {
   const msg = $('#camMsg');
   if (msg) { msg.textContent = text; msg.hidden = false; }
-  setTimeout(() => { camStop(); $('#docInput').click(); }, 1400);
+  setTimeout(() => { navBack(); $('#docInput').click(); }, 1400);
 }
 async function camOpen() {
+  navPush();
   $('#docChoice').hidden = true;
   const view = $('#camView'), v = $('#camVideo'), msg = $('#camMsg');
   if (msg) { msg.hidden = true; msg.textContent = ''; }
@@ -1577,6 +1604,7 @@ async function driveOpenList() {
       box.querySelectorAll('.drvrow').forEach(btn => btn.addEventListener('click', () => driveRestoreFrom(btn.dataset.id, btn.dataset.name)));
     }
     $('#driveListTitle').textContent = 'النسخ على درايف — ' + driveAccount.email;
+    navPush();
     $('#driveList').hidden = false;
   } catch (e) {
     driveBusy = false; driveRender();
@@ -1628,7 +1656,7 @@ async function driveRestoreFrom(id, name) {
   }));
   $$('.driveBackupBtn').forEach(el => el.addEventListener('click', driveBackupNow));
   $$('.driveRestoreBtn').forEach(el => el.addEventListener('click', driveOpenList));
-  $('#driveListClose').addEventListener('click', () => { $('#driveList').hidden = true; });
+  $('#driveListClose').addEventListener('click', () => { navBack(); });
   setTimeout(() => { try { driveRender(); } catch (e) {} }, 0);
 })();
 
@@ -1962,12 +1990,11 @@ function applyFs(v) {
   if (calAllBtn) calAllBtn.innerHTML = calIcon + ' أضف كل التذكيرات للتقويم';
   $$('.fsbtn').forEach(b => b.addEventListener('click', () => applyFs(b.dataset.fs)));
   $('#gear').addEventListener('click', () => {
+    navPush();
     $('#home').hidden = true; $('#sheet').hidden = true; $('#reminders').hidden = true; $('#settings').hidden = false;
     window.scrollTo(0, 0);
   });
-  $('#back3').addEventListener('click', () => {
-    $('#settings').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0);
-  });
+  $('#back3').addEventListener('click', () => { navBack(); });
   $('#setBackupBtn').addEventListener('click', () => $('#backupBtn').click());
   $('#setRestoreBtn').addEventListener('click', () => $('#restoreBtn').click());
 })();
@@ -1977,6 +2004,7 @@ function applyFs(v) {
   try { cases = await Store.all(); } catch (e) { cases = []; }
   cases.forEach(c => { c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; c.files = c.files || []; c.actions = c.actions || []; });
   cases.forEach(c => { if (syncCaseReminders(c)) { try { Store.put(c); } catch (e) {} } });
+  try { history.replaceState({ lc: 0 }, ''); } catch (e) {}
   renderHome();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
