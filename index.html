@@ -145,6 +145,17 @@ html[data-fs="lg"] body{zoom:1.16}
 .seg button{flex:1; border:0; background:transparent; border-radius:9px; padding:11px 6px; font-size:13px; color:#333; cursor:pointer}
 .seg button.on{background:var(--pink); color:#fff; font-weight:700}
 .setrow{display:flex; align-items:center; gap:10px; padding:6px 0}
+/* ---- english ---- */
+html[dir="ltr"] body{font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+html[dir="ltr"] .row{border-right:0; border-left:4px solid var(--pink)}
+html[dir="ltr"] .drvrow{border-right:0; border-left:4px solid var(--pink)}
+html[dir="ltr"] .ln label{min-width:96px}
+html[dir="ltr"] .f label{min-width:0}
+html[dir="ltr"] .due ul{padding:6px 0 0 16px}
+html[dir="ltr"] .row .next{text-align:right}
+html[dir="ltr"] .dt .dtv{right:auto; left:21px; text-align:left}
+html[dir="ltr"] .dt .dti{left:auto; right:0}
+html[dir="ltr"] .brand h1{letter-spacing:0}
 </style>
 </head>
 <body>
@@ -266,7 +277,13 @@ html[data-fs="lg"] body{zoom:1.16}
     <button class="back" id="back3">› رجوع</button>
   </div>
 
-  <div class="secttl" style="margin-top:4px">حجم الخط</div>
+  <div class="secttl" style="margin-top:4px">اللغة</div>
+  <div class="seg" id="langSeg">
+    <button class="langbtn" data-lang="ar">العربية</button>
+    <button class="langbtn" data-lang="en">English</button>
+  </div>
+
+  <div class="secttl" style="margin-top:18px">حجم الخط</div>
   <div class="seg" id="fsSeg">
     <button class="fsbtn" data-fs="sm">أصغر</button>
     <button class="fsbtn" data-fs="md">عادي</button>
@@ -1167,6 +1184,249 @@ async function driveRestoreFrom(id, name) {
   driveRender();
 })();
 
+
+/* ---------- language ---------- */
+const LANG_KEY = 'lc.lang';
+let LANG = 'ar';
+const EN = {
+  'ملفات القضايا': 'Case Files',
+  'لا توجد ملفات بعد': 'No files yet',
+  'مفيش ملفات لسه.': 'No files yet.',
+  'دوس على': 'Tap',
+  'تحت عشان تضيف أول قضية.': 'below to add your first case.',
+  '› كل الملفات': '› All files',
+  'حذف الملف': 'Delete file',
+  'رقم الدعوى': 'Case no.',
+  'سنة': 'Year',
+  'محكمة': 'Court',
+  'رقم الدائرة': 'Circuit',
+  'توكيل رقم': 'POA no.',
+  'تاريخ التوكيل': 'POA date',
+  'تاريخ رفع الدعوى': 'Filing date',
+  'الموكل': 'Client',
+  'عنوان الموكل': 'Client address',
+  'المدعي': 'Plaintiff',
+  'المدعي عليه': 'Defendant',
+  'عنوان الخصم': 'Defendant address',
+  'موضوع الدعوى': 'Subject',
+  'الجلسات': 'Sessions',
+  '+ إضافة جلسة': '+ Add session',
+  'صور المستندات': 'Documents',
+  '+ إضافة صورة': '+ Add photo',
+  'التذكيرات': 'Reminders',
+  '+ إضافة تذكير': '+ Add reminder',
+  'تشغيل التنبيهات': 'Turn on alerts',
+  '📅 أضف كل التذكيرات للتقويم': '📅 Add all reminders to calendar',
+  'بينزّل ملف واحد فيه كل التذكيرات. افتحه من التنزيلات ← «إضافة إلى التقويم»، وهتتحط في تقويم تليفونك بتنبيه قبل كل واحد بنص ساعة — وده اللي بينبهك والتطبيق مقفول.':
+    'Downloads one file with all reminders. Open it from Downloads → "Add to calendar" and they land in your phone calendar with an alert half an hour before each one, even when the app is closed.',
+  'نسخة احتياطية': 'Backup',
+  'استرجاع نسخة': 'Restore a backup',
+  'لو تليفونك بيدعم المشاركة: بعد ما تدوس «نسخة احتياطية» هيطلعلك شيت المشاركة والملف جواه — اختار Instinct أو درايف أو واتساب وابعته. مفيش حاجة بتتبعت لوحدها، لازم انت تختار وتبعتها بنفسك.':
+    'If your phone supports sharing: tapping "Backup" opens the share sheet with the file attached. Pick Instinct, Drive or WhatsApp and send it. Nothing is sent on its own; you choose and send it yourself.',
+  'النسخ على درايف': 'Google Drive backup',
+  'لسه مش متصل بحساب جوجل.': 'Not signed in to a Google account yet.',
+  'تسجيل الدخول بجوجل': 'Sign in with Google',
+  'نسخة احتياطية على درايف': 'Back up to Drive',
+  'استرجاع من درايف': 'Restore from Drive',
+  'تغيير الحساب': 'Change account',
+  'النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.':
+    'The backup goes to your own Google account, in a folder called «القضايا». The app never sees any other file in your Drive, and no server ever touches your files.',
+  'النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك.':
+    'The backup goes to your own Google account, in a folder called «القضايا». The app never sees any other file in your Drive.',
+  'اختار النسخة اللي عايز ترجعها. الاسترجاع بيبدّل كل الملفات اللي على التطبيق دلوقتي باللي في النسخة.':
+    'Pick the backup you want to go back to. Restoring replaces every file currently in the app with the ones in that backup.',
+  'إغلاق': 'Close',
+  'حذف الصورة': 'Delete photo',
+  'اللغة': 'Language',
+  'حجم الخط': 'Text size',
+  'أصغر': 'Smaller',
+  'عادي': 'Normal',
+  'أكبر': 'Larger',
+  'الخط بيتغير في التطبيق كله، والاختيار بيفضل محفوظ.': 'The text size changes across the whole app and the choice is remembered.',
+  'النسخ الاحتياطي': 'Backup',
+  '› رجوع': '‹ Back',
+  'الإعدادات': 'Settings',
+  'شعار المكتب': 'Office logo',
+  'ابحث برقم الدعوى أو الموكل أو المدعي أو المدعي عليه': 'Search by case number, client, plaintiff or defendant',
+  'مسح': 'Clear',
+  'إضافة قضية': 'Add case'
+};
+const ATTR_DICT = EN;
+
+const FR = [
+  ['هيتم استرجاع ', 'Restoring '],
+  [' ملف فيه ', ' files with '],
+  [' صورة من النسخة الاحتياطية.', ' photos from the backup.'],
+  ['كل الملفات اللي على التطبيق دلوقتي (', 'Every file currently in the app ('],
+  [' ملف) هتتمسح وتتبدل باللي في النسخة. متأكد؟', ' files) will be deleted and replaced by the backup. Are you sure?'],
+  ['هيتم تنزيل «', 'Downloading «'],
+  ['» من درايف واسترجاعها.', '» from Drive and restoring it.'],
+  ['تم الاسترجاع من درايف: ', 'Restored from Drive: '],
+  ['تم الاسترجاع: ', 'Restored: '],
+  [' ملف.', ' file(s).'],
+  ['اتعملت نسخة على درايف في فولدر «', 'Backed up to Drive in the «'],
+  ['» جوه درايف الحساب ده.', '» folder of this account.'],
+  ['الفولدر: «', 'Folder: «'],
+  ['آخر نسخة على درايف: ', 'Last Drive backup: '],
+  ['لسه معمولتش نسخة على درايف من الحساب ده.', 'No Drive backup from this account yet.'],
+  ['النسخ على درايف — ', 'Backups on Drive — '],
+  ['مفيش نسخ على درايف في فولدر «', 'No backups on Drive in the «'],
+  ['» للحساب ده.', '» folder for this account.'],
+  [' ك.ب', ' KB'],
+  ['الحساب: ', 'Account: '],
+  ['— الدخول هيتجدد لوحده أول ما تدوس نسخة احتياطية', '— the sign-in renews itself on your next backup'],
+  ['لحظة...', 'One moment...'],
+  ['تم تسجيل الدخول: ', 'Signed in: '],
+  ['بقيت على الحساب: ', 'Switched to: '],
+  ['مقدرتش أسجل الدخول بجوجل.', 'Could not sign in with Google.'],
+  ['مقدرتش أغير الحساب.', 'Could not change the account.'],
+  ['مقدرتش أعمل النسخة على درايف.', 'Could not back up to Drive.'],
+  ['مقدرتش أسترجع من درايف.', 'Could not restore from Drive.'],
+  ['مقدرتش أجيب قائمة النسخ من درايف.', 'Could not load the backup list from Drive.'],
+  ['الحساب اللي في المتصفح اتغير. دوس «تغيير الحساب» واختار الحساب اللي عايزه.', 'The Google account changed in the browser. Tap "Change account" and pick the one you want.'],
+  ['مقدرتش أفتح تسجيل دخول جوجل. لو النت واقف شغّله وجرب تاني.', 'Could not open Google sign-in. If the connection is down, turn it on and try again.'],
+  ['الملفات على تليفونك زي ما هي.', 'Your files on the phone are untouched.'],
+  ['مفيش نت دلوقتي.', 'No connection right now.'],
+  ['النسخة على درايف محتاجة نت — الملفات على تليفونك شغالة زي ما هي.', 'The Drive backup needs a connection. Your files on the phone keep working.'],
+  ['قائمة درايف محتاجة نت.', 'The Drive list needs a connection.'],
+  ['تسجيل الدخول بجوجل محتاج نت.', 'Google sign-in needs a connection.'],
+  ['تغيير الحساب محتاج نت.', 'Changing the account needs a connection.'],
+  ['الملف ده مش نسخة احتياطية من التطبيق.', 'That file is not a backup from this app.'],
+  ['الملف مش نسخة احتياطية من التطبيق ده.', 'That file is not a backup from this app.'],
+  ['آخر نسخة احتياطية: ', 'Last backup: '],
+  [' ملف و', ' file(s) and '],
+  [' صورة محفوظين على الجهاز.', ' photo(s) saved on this device.'],
+  ['لسه معملتش نسخة احتياطية.', 'No backup yet.'],
+  [' لو التطبيق اتمسح، كل الملفات هتضيع.', ' If the app is wiped, every file is lost.'],
+  ['بقالك ', 'It has been '],
+  [' يوم من غير نسخة احتياطية', ' days without a backup'],
+  ['معملتش نسخة احتياطية لسه', 'No backup yet'],
+  ['دوس على 🔔 فوق ← «نسخة احتياطية» عشان تحفظ كل الملفات في ملف واحد على تليفونك أو على درايف.', 'Tap 🔔 above → "Backup" to save every file in one file on your phone or on Drive.'],
+  ['الملف نزل على تليفونك.', 'The file was downloaded to your phone.'],
+  ['المتصفح ده مش بيدعم المشاركة المباشرة، تقدر تبعته بنفسك من مجلد التنزيلات (مثلاً تبعته على Instinct أو ترفعه على درايف).', 'This browser does not support direct sharing. You can send it yourself from the Downloads folder (for example to Instinct, or upload it to Drive).'],
+  ['نسخة احتياطية — ملفات القضايا', 'Backup — Case Files'],
+  ['نسخة احتياطية من تطبيق ملفات القضايا', 'A backup from the Case Files app'],
+  ['مفيش ملفات لسه.<br>دوس على <b>+</b> تحت عشان تضيف أول قضية.', 'No files yet.<br>Tap <b>+</b> below to add your first case.'],
+  ['مفيش ملف مطابق لـ «', 'No file matches «'],
+  ['قضية بدون رقم', 'Case without a number'],
+  ['ملف جديد', 'New file'],
+  ['ضد ', 'v. '],
+  ['مدعي: ', 'Plaintiff: '],
+  ['مدعي عليه: ', 'Defendant: '],
+  ['عندك ', 'You have '],
+  [' تذكير مستحق', ' reminder(s) due'],
+  ['تذكير مستحق', 'Reminder due'],
+  ['مفيش تذكيرات لسه. افتح أي ملف ودوس «+ إضافة تذكير».', 'No reminders yet. Open a file and tap "+ Add reminder".'],
+  ['مفيش تذكيرات على الملف ده.', 'No reminders on this file.'],
+  ['مفيش صور مستندات.', 'No document photos.'],
+  ['لسه مفيش جلسات.', 'No sessions yet.'],
+  ['جلسة ', 'Session '],
+  ['جلسة', 'Session'],
+  [' ملف', ' file(s)'],
+  [' من ', ' of '],
+  ['ما تم فيها من دفاع', 'What was argued'],
+  ['اكتب اللي حصل في الجلسة', 'What happened in the session'],
+  ['ملاحظات', 'Notes'],
+  ['اكتب تاريخ الجلسة الأول.', 'Enter the session date first.'],
+  ['اكتب تاريخ التذكير الأول.', 'Enter the reminder date first.'],
+  ['تحذف الجلسة دي؟', 'Delete this session?'],
+  ['تحذف الصورة دي؟', 'Delete this photo?'],
+  ['تحذف الملف بالكامل؟ مش هينفع ترجع.', 'Delete this file entirely? This cannot be undone.'],
+  ['المتصفح ده مش بيدعم التنبيهات. التذكيرات هتظهرلك جوه التطبيق.', 'This browser does not support notifications. Reminders will show inside the app.'],
+  ['التنبيهات شغالة والتطبيق مفتوح. لما تقفله، التذكيرات المستحقة هتظهرلك أول ما تفتحه.', 'Alerts work while the app is open. Once you close it, due reminders appear when you open it again.'],
+  ['التنبيهات مرفوضة من إعدادات المتصفح. التذكيرات هتظهرلك جوه التطبيق.', 'Alerts are blocked in the browser settings. Reminders will show inside the app.'],
+  ['دوس «تشغيل التنبيهات» عشان يظهرلك تنبيه والتطبيق مفتوح.', 'Tap "Turn on alerts" to get an alert while the app is open.'],
+  ['المتصفح ده مش بيدعم التنبيهات.', 'This browser does not support notifications.'],
+  ['الموضوع: ', 'Subject: '],
+  ['المحكمة: ', 'Court: '],
+  ['الدائرة: ', 'Circuit: '],
+  ['الموكل: ', 'Client: '],
+  ['المدعي عليه: ', 'Defendant: '],
+  ['المدعي: ', 'Plaintiff: '],
+  ['تذكير: ', 'Reminder: '],
+  ['تذكير — ', 'Reminder — '],
+  ['مقدرتش أحفظ آخر تعديل: مساحة التخزين على الموبايل خلصت.', 'Could not save the last change: the phone storage is full.'],
+  ['المساحة المستخدمة: ', 'Space used: '],
+  [' ميجا', ' MB'],
+  [' من حوالي ', ' of about '],
+  [' ميجا متاحة للتطبيق (', ' MB available to the app ('],
+  ['مساحة التخزين قربت تخلص (', 'Storage is almost full ('],
+  ['اعمل نسخة احتياطية وامسح صور مستندات قديمة من الملفات اللي خلصت.', 'Make a backup and delete old document photos from finished files.'],
+  ['التخزين محمي: المتصفح مش هيمسح ملفاتك من نفسه.', 'Storage is protected: the browser will not clear your files on its own.'],
+  ['التخزين مش محمي بالكامل — اعمل نسخة احتياطية كل فترة.', 'Storage is not fully protected — back up every so often.'],
+  ['يوم/شهر/سنة', 'day/month/year'],
+  ['مستحق', 'Due']
+];
+function frag(s) {
+  if (LANG !== 'en' || !s) return s;
+  let out = String(s);
+  for (const [ar, en] of FR) if (out.indexOf(ar) !== -1) out = out.split(ar).join(en);
+  return out;
+}
+
+function t(ar) { return LANG === 'en' ? (EN[ar] != null ? EN[ar] : ar) : ar; }
+
+const ORIG_TEXT = new WeakMap();
+const ORIG_ATTR = new WeakMap();
+function langWalk(root) {
+  const skip = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT']);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null);
+  let n = walker.currentNode;
+  while (n) {
+    if (n.nodeType === 3) {
+      const p = n.parentNode;
+      if (p && !skip.has(p.nodeName)) {
+        if (!ORIG_TEXT.has(n)) ORIG_TEXT.set(n, n.nodeValue);
+        const orig = ORIG_TEXT.get(n);
+        const key = orig.trim();
+        if (key && EN[key] != null) {
+          n.nodeValue = LANG === 'en' ? orig.replace(key, EN[key]) : orig;
+        } else if (LANG === 'en') {
+          n.nodeValue = frag(orig);
+        } else n.nodeValue = orig;
+      }
+    } else if (n.nodeType === 1) {
+      ['placeholder', 'aria-label', 'title', 'alt'].forEach(a => {
+        if (n.hasAttribute && n.hasAttribute(a)) {
+          let m = ORIG_ATTR.get(n); if (!m) { m = {}; ORIG_ATTR.set(n, m); }
+          if (m[a] == null) m[a] = n.getAttribute(a);
+          const v = m[a], k = (v || '').trim();
+          if (k && ATTR_DICT[k] != null) n.setAttribute(a, LANG === 'en' ? ATTR_DICT[k] : v);
+          else if (LANG !== 'en') n.setAttribute(a, v);
+        }
+      });
+    }
+    n = walker.nextNode();
+  }
+}
+function applyLang(v) {
+  LANG = v === 'en' ? 'en' : 'ar';
+  document.documentElement.setAttribute('lang', LANG);
+  document.documentElement.setAttribute('dir', LANG === 'en' ? 'ltr' : 'rtl');
+  lsSet(LANG_KEY, LANG);
+  $$('.langbtn').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
+  langWalk(document.body);
+  if (typeof driveRender === 'function') driveRender();
+  if (typeof langWalk === 'function') langWalk(document.body);
+  if (typeof backupState === 'function') backupState();
+  if (typeof renderHome === 'function') renderHome();
+  if (typeof renderReminders === 'function' && !$('#reminders').hidden) renderReminders();
+}
+let langObserver = null;
+const rawAlert = window.alert.bind(window), rawConfirm = window.confirm.bind(window);
+window.alert = m => rawAlert(frag(m));
+window.confirm = m => rawConfirm(frag(m));
+function langWatch() {
+  if (langObserver) return;
+  langObserver = new MutationObserver(muts => {
+    if (LANG !== 'en') return;
+    for (const m of muts) {
+      m.addedNodes.forEach(nd => { if (nd.nodeType === 1 || nd.nodeType === 3) langWalk(nd.nodeType === 1 ? nd : nd.parentNode); });
+    }
+  });
+  langObserver.observe(document.body, { childList: true, subtree: true });
+}
+
 /* ---------- settings ---------- */
 const FS_KEY = 'lc.fs';
 function applyFs(v) {
@@ -1177,6 +1437,9 @@ function applyFs(v) {
 }
 (function settingsInit() {
   applyFs(lsGet(FS_KEY) || 'md');
+  applyLang(lsGet(LANG_KEY) || 'ar');
+  langWatch();
+  $$('.langbtn').forEach(b => b.addEventListener('click', () => applyLang(b.dataset.lang)));
   $$('.fsbtn').forEach(b => b.addEventListener('click', () => applyFs(b.dataset.fs)));
   $('#gear').addEventListener('click', () => {
     $('#home').hidden = true; $('#sheet').hidden = true; $('#reminders').hidden = true; $('#settings').hidden = false;
