@@ -231,7 +231,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
 
   <div class="quick">
     <button class="qbtn" id="openToday">جلسات يوم</button>
-    <button class="qbtn" id="openWeek">جلسات الأسبوع</button>
   </div>
 
   <div class="due" id="backupNudge" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
@@ -329,13 +328,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="secttl" style="margin-top:4px">جلسات يوم</div>
   <div class="seg wrap" id="daySeg"></div>
   <div id="dayList" style="margin-top:12px"></div>
-</section>
-
-<section id="weekView" class="view" hidden>
-  <div class="sheetbar"><button class="back" id="backWeek">› كل الملفات</button></div>
-  <div class="secttl" style="margin-top:4px">جلسات الأسبوع</div>
-  <div class="seg wrap" id="weekSeg"></div>
-  <div id="weekList" style="margin-top:12px"></div>
 </section>
 
 <section id="settings" class="view" hidden>
@@ -605,7 +597,7 @@ function openCase(id) {
   currentId = id;
   const c = cur(); if (!c) return;
   $('#home').hidden = true; $('#reminders').hidden = true; $('#sheet').hidden = false;
-  const dv = $('#dayView'), wv = $('#weekView'); if (dv) dv.hidden = true; if (wv) wv.hidden = true;
+  const dv = $('#dayView'); if (dv) dv.hidden = true;
   $$('#sheet [data-k]').forEach(inp => { inp.value = c[inp.dataset.k] || ''; autoGrow(inp); });
   renderSessions(); renderDocs(); renderFiles(); renderCaseRems(); decorateDates($('#sheet'));
   window.scrollTo(0, 0);
@@ -739,7 +731,6 @@ $('#fileInput').addEventListener('change', async e => {
 });
 
 const DAY_NAMES = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
-const WEEK_NAMES = ['الأسبوع الأول', 'الأسبوع الثاني', 'الأسبوع الثالث', 'الأسبوع الرابع'];
 function dayKey(v) {
   const k = norm(v || '');
   if (!k) return 0;
@@ -747,15 +738,6 @@ function dayKey(v) {
     const bare = norm(DAY_NAMES[i]).replace(/^ال/, '');
     if (bare && k.indexOf(bare) !== -1) return i + 1;
   }
-  return 0;
-}
-function weekKey(v) {
-  const k = norm(v || '');
-  if (!k) return 0;
-  if (k.indexOf('اول') !== -1 || /(^|\D)1(\D|$)/.test(k)) return 1;
-  if (k.indexOf('ثاني') !== -1 || k.indexOf('تاني') !== -1 || /(^|\D)2(\D|$)/.test(k)) return 2;
-  if (k.indexOf('ثالث') !== -1 || k.indexOf('تالت') !== -1 || /(^|\D)3(\D|$)/.test(k)) return 3;
-  if (k.indexOf('رابع') !== -1 || /(^|\D)4(\D|$)/.test(k)) return 4;
   return 0;
 }
 function upcomingSessions(filterFn) {
@@ -785,7 +767,7 @@ function renderSessionRows(boxSel, list, emptyText) {
   if (!list.length) { box.innerHTML = '<div class="mini" style="padding:18px 0">' + esc(emptyText) + '</div>'; return; }
   list.forEach(x => box.appendChild(sessionRowEl(x.c, x.s)));
 }
-let dayPick = 0, weekPick = 0;
+let dayPick = 0;
 function paintDaySeg() {
   const seg = $('#daySeg'); if (!seg) return;
   seg.innerHTML = '';
@@ -797,35 +779,17 @@ function paintDaySeg() {
     seg.appendChild(b);
   });
 }
-function paintWeekSeg() {
-  const seg = $('#weekSeg'); if (!seg) return;
-  seg.innerHTML = '';
-  WEEK_NAMES.forEach((name, i) => {
-    const b = document.createElement('button');
-    b.textContent = name;
-    if (weekPick === i + 1) b.className = 'on';
-    b.addEventListener('click', () => { weekPick = i + 1; paintWeekSeg(); paintWeekList(); });
-    seg.appendChild(b);
-  });
-}
 function paintDayList() {
   if (!dayPick) { renderSessionRows('#dayList', [], 'اختار اليوم الأول، وهتشوف جلسات كل الملفات اللي يومها اليوم ده.'); return; }
   const list = upcomingSessions(c => dayKey(c.sessionDay) === dayPick);
   renderSessionRows('#dayList', list, 'مفيش جلسات قدام على يوم ' + DAY_NAMES[dayPick - 1] + ' في أي ملف.');
 }
-function paintWeekList() {
-  if (!weekPick) { renderSessionRows('#weekList', [], 'اختار الأسبوع الأول، وهتشوف جلسات كل الملفات اللي أسبوعها الأسبوع ده.'); return; }
-  const list = upcomingSessions(c => weekKey(c.sessionWeek) === weekPick);
-  renderSessionRows('#weekList', list, 'مفيش جلسات قدام في ' + WEEK_NAMES[weekPick - 1] + ' في أي ملف.');
-}
 function showView(id) {
-  ['#home', '#sheet', '#reminders', '#settings', '#dayView', '#weekView'].forEach(sel => { const el = $(sel); if (el) el.hidden = (sel !== id); });
+  ['#home', '#sheet', '#reminders', '#settings', '#dayView'].forEach(sel => { const el = $(sel); if (el) el.hidden = (sel !== id); });
   window.scrollTo(0, 0);
 }
 $('#openToday').addEventListener('click', () => { showView('#dayView'); paintDaySeg(); paintDayList(); });
-$('#openWeek').addEventListener('click', () => { showView('#weekView'); paintWeekSeg(); paintWeekList(); });
 $('#backDay').addEventListener('click', () => { showView('#home'); renderHome(); });
-$('#backWeek').addEventListener('click', () => { showView('#home'); renderHome(); });
 
 function renderCaseRems() {
   const c = cur(); if (!c) return;
@@ -1588,9 +1552,7 @@ const EN = {
   'جلسات يوم': 'Sessions day',
   'جلسات الأسبوع': 'Sessions week',
   'اختار اليوم الأول، وهتشوف جلسات كل الملفات اللي يومها اليوم ده.': 'Pick a day to see every upcoming session filed under it.',
-  'اختار الأسبوع الأول، وهتشوف جلسات كل الملفات اللي أسبوعها الأسبوع ده.': 'Pick a week to see every upcoming session filed under it.',
   'مفيش جلسات قدام على يوم ': 'No upcoming sessions on ',
-  'مفيش جلسات قدام في ': 'No upcoming sessions in ',
   ' في أي ملف.': ' in any file.',
   'مكان الانعقاد': 'Venue',
   'الجلسات': 'Sessions',
