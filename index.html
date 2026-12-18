@@ -529,6 +529,44 @@ async function storageInfo() {
 const isDue = r => !r.done && r.date && r.date <= todayISO();
 const upcoming = c => (c.sessions || []).map(s => s.date).filter(d => d && d >= todayISO()).sort()[0] || '';
 
+function syncSessionReminder(c, s) {
+  c.reminders = c.reminders || [];
+  if (!s.date) {
+    if (s.remId) { c.reminders = c.reminders.filter(r => r.id !== s.remId); s.remId = ''; return true; }
+    return false;
+  }
+  const wantDate = isoShift(s.date, -1);
+  const wantNote = 'جلسة قضية ' + caseLabel(c) + (c.court ? ' — ' + c.court : '');
+  let r = c.reminders.find(x => x.id === s.remId);
+  if (!r) { r = { id: uid(), date: wantDate, note: wantNote, auto: 'session' }; c.reminders.push(r); s.remId = r.id; return true; }
+  let ch = false;
+  if (r.date !== wantDate) { r.date = wantDate; ch = true; }
+  if (r.note !== wantNote) { r.note = wantNote; ch = true; }
+  if (r.auto !== 'session') { r.auto = 'session'; ch = true; }
+  return ch;
+}
+function syncActionReminder(c, a) {
+  c.reminders = c.reminders || [];
+  if (!a.date) {
+    if (a.remId) { c.reminders = c.reminders.filter(r => r.id !== a.remId); a.remId = ''; return true; }
+    return false;
+  }
+  const wantDate = isoShift(a.date, -1);
+  const wantNote = 'تذكير قبل الإجراء بيوم — ' + (a.name || 'إجراء') + ' — قضية ' + caseLabel(c);
+  let r = c.reminders.find(x => x.id === a.remId);
+  if (!r) { r = { id: uid(), date: wantDate, note: wantNote, auto: 'action' }; c.reminders.push(r); a.remId = r.id; return true; }
+  let ch = false;
+  if (r.date !== wantDate) { r.date = wantDate; ch = true; }
+  if (r.note !== wantNote) { r.note = wantNote; ch = true; }
+  if (r.auto !== 'action') { r.auto = 'action'; ch = true; }
+  return ch;
+}
+function syncCaseReminders(c) {
+  let ch = false;
+  (c.sessions || []).forEach(x => { if (syncSessionReminder(c, x)) ch = true; });
+  (c.actions || []).forEach(x => { if (syncActionReminder(c, x)) ch = true; });
+  return ch;
+}
 function allReminders() {
   const out = [];
   cases.forEach(c => {
@@ -611,6 +649,7 @@ function openCase(id) {
   $('#home').hidden = true; $('#reminders').hidden = true; $('#sheet').hidden = false;
   const dv = $('#dayView'); if (dv) dv.hidden = true;
   $$('#sheet [data-k]').forEach(inp => { inp.value = c[inp.dataset.k] || ''; autoGrow(inp); });
+  if (syncCaseReminders(c)) { Store.put(c); }
   renderSessions(); renderActions(); renderDocs(); renderFiles(); renderCaseRems(); decorateDates($('#sheet'));
   window.scrollTo(0, 0);
 }
@@ -635,35 +674,22 @@ function renderSessions() {
         '<textarea data-f="done" rows="2" placeholder="اكتب اللي حصل في الجلسة">' + esc(s.done || '') + '</textarea>' +
         '<div class="lbl">ملاحظات</div>' +
         '<textarea data-f="notes" rows="1" placeholder="ملاحظات">' + esc(s.notes || '') + '</textarea>' +
-        '<button class="srem' + (s.remId ? ' on' : '') + '" data-act="remSess">' + (s.remId ? 'تذكير اليوم اللي قبلها ✓' : 'تذكير اليوم اللي قبلها') + '</button></div>';
+        (s.date ? '<div class="mini" style="margin-top:6px;color:var(--pink-d)">تذكير تلقائي يوم ' + esc(fmtD(isoShift(s.date, -1))) + ' (اليوم اللي قبل الجلسة)</div>' : '') + '</div>';
     d.addEventListener('input', e => {
       const f = e.target.dataset.f; if (!f) return;
-      s[f] = e.target.value; autoGrow(e.target); saveSoon();
+      s[f] = e.target.value; autoGrow(e.target);
+      if (f === 'date') { syncSessionReminder(c, s); saveNow(); renderCaseRems(); renderHome(); }
+      else saveSoon();
     });
     d.querySelector('[data-act="calSess"]').addEventListener('click', () => {
       if (!s.date) { alert('اكتب تاريخ الجلسة الأول.'); return; }
       downloadICS('جلسة-' + (c.caseNumber || 'قضية') + '-' + s.date + '.ics', [sessionEvent(c, s)]);
       alert('نزل ملف الجلسة. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(s.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
     });
-    d.querySelector('[data-act="remSess"]').addEventListener('click', ev => {
-      ev.stopPropagation();
-      if (!s.date) { alert('اكتب تاريخ الجلسة الأول.'); return; }
-      c.reminders = c.reminders || [];
-      if (s.remId) {
-        if (!confirm('تشيل تذكير اليوم اللي قبل الجلسة؟')) return;
-        c.reminders = c.reminders.filter(r => r.id !== s.remId);
-        s.remId = ''; saveNow(); renderSessions(); renderCaseRems(); renderHome();
-        return;
-      }
-      const prev = isoShift(s.date, -1);
-      const rem = { id: uid(), date: prev, note: 'جلسة بكرة — ' + caseLabel(c) + (c.court ? ' — ' + c.court : '') };
-      c.reminders.push(rem); s.remId = rem.id;
-      saveNow(); renderSessions(); renderCaseRems(); renderHome();
-      alert('اتحط تذكير يوم ' + fmtD(prev) + '، اليوم اللي قبل الجلسة، ومعه تنبيه في التقويم قبلها بيوم.');
-    });
     d.querySelector('[data-act="delSess"]').addEventListener('click', () => {
       if (!confirm('تحذف الجلسة دي؟')) return;
-      c.sessions = c.sessions.filter(x => x.id !== s.id); saveNow(); renderSessions();
+      if (s.remId) { c.reminders = (c.reminders || []).filter(r => r.id !== s.remId); }
+      c.sessions = c.sessions.filter(x => x.id !== s.id); saveNow(); renderSessions(); renderCaseRems(); renderHome();
     });
     box.appendChild(d);
     decorateDates(d);
@@ -832,10 +858,13 @@ function renderActions() {
         '<input type="date" data-f="date" value="' + esc(a.date || '') + '">' +
         '<button class="cal" data-act="calAct" aria-label="أضف الإجراء للتقويم">' + calIcon + '</button>' +
         '<button class="del" data-act="delAct" aria-label="حذف الإجراء">×</button></div>' +
-      '<div class="b"><input type="text" data-f="name" placeholder="الإجراء (مثلاً: تقديم مذكرة)" value="' + esc(a.name || '') + '" style="width:100%;border:0;border-bottom:1px solid var(--line);padding:6px 0;font-size:13.5px;outline:none;background:transparent"></div>';
+      '<div class="b"><input type="text" data-f="name" placeholder="الإجراء (مثلاً: تقديم مذكرة)" value="' + esc(a.name || '') + '" style="width:100%;border:0;border-bottom:1px solid var(--line);padding:6px 0;font-size:13.5px;outline:none;background:transparent">' +
+      (a.date ? '<div class="mini" style="margin-top:6px;color:var(--pink-d)">تذكير تلقائي يوم ' + esc(fmtD(isoShift(a.date, -1))) + ' (اليوم اللي قبل الإجراء)</div>' : '') + '</div>';
     d.addEventListener('input', e => {
       const f = e.target.dataset.f; if (!f) return;
-      a[f] = e.target.value; saveSoon(); renderHome();
+      a[f] = e.target.value;
+      if (f === 'date' || f === 'name') { syncActionReminder(c, a); saveNow(); renderCaseRems(); renderHome(); }
+      else saveSoon();
     });
     d.querySelector('[data-act="calAct"]').addEventListener('click', () => {
       if (!a.date) { alert('اكتب تاريخ الإجراء الأول.'); return; }
@@ -844,7 +873,8 @@ function renderActions() {
     });
     d.querySelector('[data-act="delAct"]').addEventListener('click', () => {
       if (!confirm('تحذف الإجراء ده؟')) return;
-      c.actions = (c.actions || []).filter(x => x.id !== a.id); saveNow(); renderActions(); renderHome();
+      if (a.remId) { c.reminders = (c.reminders || []).filter(r => r.id !== a.remId); }
+      c.actions = (c.actions || []).filter(x => x.id !== a.id); saveNow(); renderActions(); renderCaseRems(); renderHome();
     });
     box.appendChild(d);
   });
@@ -1181,7 +1211,7 @@ function reminderEvent(c, r) {
 }
 function actionEvent(c, a) {
   return { uid: 'act-' + a.id, date: a.date, summary: 'إجراء: ' + (a.name || 'إجراء'),
-    description: caseInfo(c),
+    description: caseInfo(c), alarm: 'P1D',
     location: [c.venue || c.court, c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' — ') || c.court || '' };
 }
 function isoShift(iso, n) {
@@ -1329,6 +1359,7 @@ async function applyRestore(incoming) {
     c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; c.files = c.files || []; c.actions = c.actions || [];
     cases.push(c); await Store.put(c);
   }
+  cases.forEach(c => { syncCaseReminders(c); try { Store.put(c); } catch (e) {} });
   $('#sheet').hidden = true; $('#home').hidden = false;
   renderHome(); backupState(); driveRender();
   return cases.length;
@@ -1687,9 +1718,9 @@ const EN = {
   'اكتب تاريخ الإجراء الأول.': 'Enter the action date first.',
   'تحذف الإجراء ده؟': 'Delete this action?',
   'إجراء: ': 'Action: ',
-  'تذكير اليوم اللي قبلها': 'Remind me the day before',
-  'تذكير اليوم اللي قبلها ✓': 'Day-before reminder ✓',
-  'تشيل تذكير اليوم اللي قبل الجلسة؟': 'Remove the day-before reminder?',
+  'تذكير تلقائي يوم ': 'Automatic reminder on ',
+  ' (اليوم اللي قبل الجلسة)': ' (the day before the session)',
+  ' (اليوم اللي قبل الإجراء)': ' (the day before the action)',
   'إضافة صورة للمستندات': 'Add a document photo',
   'صوّر الورقة بالكاميرا دلوقتي، أو اختار صورة موجودة على تليفونك.': 'Take the photo with the camera now, or pick an existing photo from your phone.',
   'تصوير بالكاميرا': 'Take a photo with the camera',
@@ -1939,6 +1970,7 @@ function applyFs(v) {
 (async function init() {
   try { cases = await Store.all(); } catch (e) { cases = []; }
   cases.forEach(c => { c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; c.files = c.files || []; c.actions = c.actions || []; });
+  cases.forEach(c => { if (syncCaseReminders(c)) { try { Store.put(c); } catch (e) {} } });
   renderHome();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
