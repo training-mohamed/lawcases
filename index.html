@@ -135,6 +135,16 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .drvrow .n{font-size:13px; font-weight:600; word-break:break-all}
 .drvrow .d{font-size:11.5px; color:var(--ink-2)}
 .drvnote{font-size:11.5px; color:var(--ink-2); line-height:1.8; margin-top:10px}
+/* ---- text size ---- */
+html[data-fs="sm"]{--dead:57px}
+html[data-fs="sm"] body{zoom:.92}
+html[data-fs="lg"]{--dead:45px}
+html[data-fs="lg"] body{zoom:1.16}
+/* ---- settings ---- */
+.seg{display:flex; gap:8px; border:1px solid #e0d3da; background:#fff; border-radius:12px; padding:4px}
+.seg button{flex:1; border:0; background:transparent; border-radius:9px; padding:11px 6px; font-size:13px; color:#333; cursor:pointer}
+.seg button.on{background:var(--pink); color:#fff; font-weight:700}
+.setrow{display:flex; align-items:center; gap:10px; padding:6px 0}
 </style>
 </head>
 <body>
@@ -152,6 +162,12 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
         <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>
       </svg>
       <span class="badge" id="bellBadge" hidden>0</span>
+    </button>
+    <button class="iconbtn" id="gear" aria-label="الإعدادات">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/>
+      </svg>
     </button>
   </div>
 
@@ -232,17 +248,49 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
   <div class="mini" id="backupInfo" style="margin-top:12px"></div>
 
   <div class="secttl" style="margin-top:18px">النسخ على درايف</div>
-  <div class="mini" id="driveWho" style="margin-bottom:8px">لسه مش متصل بحساب جوجل.</div>
-  <button class="add" id="driveSignIn">تسجيل الدخول بجوجل</button>
-  <div class="btns" id="driveBtns" hidden>
-    <button id="driveBackupBtn">نسخة احتياطية على درايف</button>
-    <button id="driveRestoreBtn">استرجاع من درايف</button>
+  <div class="mini driveWho" id="driveWho" style="margin-bottom:8px">لسه مش متصل بحساب جوجل.</div>
+  <button class="add driveSignIn" id="driveSignIn">تسجيل الدخول بجوجل</button>
+  <div class="btns driveBtns" id="driveBtns" hidden>
+    <button class="driveBackupBtn" id="driveBackupBtn">نسخة احتياطية على درايف</button>
+    <button class="driveRestoreBtn" id="driveRestoreBtn">استرجاع من درايف</button>
   </div>
-  <button class="add" id="driveSwitchBtn" hidden style="margin-top:8px">تغيير الحساب</button>
-  <div class="mini" id="driveInfo" style="margin-top:10px"></div>
+  <button class="add driveSwitchBtn" id="driveSwitchBtn" hidden style="margin-top:8px">تغيير الحساب</button>
+  <div class="mini driveInfo" id="driveInfo" style="margin-top:10px"></div>
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.</div>
   <div class="mini" id="spaceInfo" style="margin-top:10px"></div>
   <input id="restoreInput" type="file" accept="application/json,.json" hidden>
+</section>
+
+<section id="settings" class="view" hidden>
+  <div class="sheetbar">
+    <button class="back" id="back3">› رجوع</button>
+  </div>
+
+  <div class="secttl" style="margin-top:4px">حجم الخط</div>
+  <div class="seg" id="fsSeg">
+    <button class="fsbtn" data-fs="sm">أصغر</button>
+    <button class="fsbtn" data-fs="md">عادي</button>
+    <button class="fsbtn" data-fs="lg">أكبر</button>
+  </div>
+  <div class="mini" style="margin-top:8px">الخط بيتغير في التطبيق كله، والاختيار بيفضل محفوظ.</div>
+
+  <div class="secttl" style="margin-top:18px">النسخ الاحتياطي</div>
+  <div class="btns">
+    <button id="setBackupBtn">نسخة احتياطية</button>
+    <button id="setRestoreBtn">استرجاع نسخة</button>
+  </div>
+  <div class="mini" id="setBackupInfo" style="margin-top:10px"></div>
+
+  <div class="secttl" style="margin-top:18px">النسخ على درايف</div>
+  <div class="mini driveWho" style="margin-bottom:8px">لسه مش متصل بحساب جوجل.</div>
+  <button class="add driveSignIn">تسجيل الدخول بجوجل</button>
+  <div class="btns driveBtns" hidden>
+    <button class="driveBackupBtn">نسخة احتياطية على درايف</button>
+    <button class="driveRestoreBtn">استرجاع من درايف</button>
+  </div>
+  <button class="add driveSwitchBtn" hidden style="margin-top:8px">تغيير الحساب</button>
+  <div class="mini driveInfo" style="margin-top:10px"></div>
+  <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك.</div>
 </section>
 
 <div class="drv" id="driveList" hidden>
@@ -782,6 +830,8 @@ function backupState() {
   const info = $('#backupInfo'), nudge = $('#backupNudge');
   const ts = lastBackup();
   const photos = cases.reduce((n, c) => n + (c.docs || []).length, 0);
+  const info2 = $('#setBackupInfo');
+  if (info2) info2.innerHTML = info ? info.innerHTML : '';
   if (info) info.innerHTML = ts
     ? 'آخر نسخة احتياطية: ' + fmtWhen(ts) + '<br>' + cases.length + ' ملف و' + photos + ' صورة محفوظين على الجهاز.'
     : 'لسه معملتش نسخة احتياطية.' + (cases.length ? ' لو التطبيق اتمسح، كل الملفات هتضيع.' : '');
@@ -870,20 +920,20 @@ function driveSyncAt(sub) { const v = sub ? lsGet(DRIVE_SYNC_KEY + sub) : null; 
 function driveSignedIn() { return !!driveToken && Date.now() < driveTokenExp; }
 
 function driveRender() {
-  const who = $('#driveWho'), si = $('#driveSignIn'), btns = $('#driveBtns'), sw = $('#driveSwitchBtn'), info = $('#driveInfo');
-  if (!who) return;
   const acct = driveAccount || driveRemembered();
-  who.innerHTML = acct
+  const whoHtml = acct
     ? 'الحساب: <b>' + esc(acct.email) + '</b>' + (driveSignedIn() ? '' : ' <span style="color:#B00A60">— الدخول هيتجدد لوحده أول ما تدوس نسخة احتياطية</span>')
     : 'لسه مش متصل بحساب جوجل.';
-  si.hidden = !!acct;
-  btns.hidden = !acct;
-  sw.hidden = !acct;
   const ts = acct ? driveSyncAt(acct.sub) : 0;
-  info.innerHTML = (acct
+  const infoHtml = (acct
     ? (ts ? 'آخر نسخة على درايف: ' + fmtWhen(ts) : 'لسه معمولتش نسخة على درايف من الحساب ده.')
       + '<br>الفولدر: «' + DRIVE_FOLDER_NAME + '» جوه درايف الحساب ده.'
     : '') + (driveBusy ? '<br><b>لحظة...</b>' : '');
+  $$('.driveWho').forEach(el => { el.innerHTML = whoHtml; });
+  $$('.driveInfo').forEach(el => { el.innerHTML = infoHtml; });
+  $$('.driveSignIn').forEach(el => { el.hidden = !!acct; });
+  $$('.driveBtns').forEach(el => { el.hidden = !acct; });
+  $$('.driveSwitchBtn').forEach(el => { el.hidden = !acct; });
 }
 
 function driveGis() {
@@ -1092,7 +1142,7 @@ async function driveRestoreFrom(id, name) {
 
 (function driveWire() {
   if (!$('#driveSignIn')) return;
-  $('#driveSignIn').addEventListener('click', async () => {
+  $$('.driveSignIn').forEach(el => el.addEventListener('click', async () => {
     if (!navigator.onLine) { alert('تسجيل الدخول بجوجل محتاج نت.'); return; }
     driveBusy = true; driveRender();
     try {
@@ -1100,8 +1150,8 @@ async function driveRestoreFrom(id, name) {
       driveBusy = false; driveRender();
       alert('تم تسجيل الدخول: ' + driveAccount.email);
     } catch (e) { driveBusy = false; driveRender(); alert('مقدرتش أسجل الدخول بجوجل.\n' + driveErrText(e)); }
-  });
-  $('#driveSwitchBtn').addEventListener('click', async () => {
+  }));
+  $$('.driveSwitchBtn').forEach(el => el.addEventListener('click', async () => {
     if (!navigator.onLine) { alert('تغيير الحساب محتاج نت.'); return; }
     driveBusy = true; driveRender();
     try {
@@ -1110,11 +1160,33 @@ async function driveRestoreFrom(id, name) {
       driveBusy = false; driveRender();
       alert('بقيت على الحساب: ' + driveAccount.email);
     } catch (e) { driveBusy = false; driveRender(); alert('مقدرتش أغير الحساب.\n' + driveErrText(e)); }
-  });
-  $('#driveBackupBtn').addEventListener('click', driveBackupNow);
-  $('#driveRestoreBtn').addEventListener('click', driveOpenList);
+  }));
+  $$('.driveBackupBtn').forEach(el => el.addEventListener('click', driveBackupNow));
+  $$('.driveRestoreBtn').forEach(el => el.addEventListener('click', driveOpenList));
   $('#driveListClose').addEventListener('click', () => { $('#driveList').hidden = true; });
   driveRender();
+})();
+
+/* ---------- settings ---------- */
+const FS_KEY = 'lc.fs';
+function applyFs(v) {
+  if (v !== 'sm' && v !== 'lg') v = 'md';
+  document.documentElement.setAttribute('data-fs', v);
+  lsSet(FS_KEY, v);
+  $$('.fsbtn').forEach(b => b.classList.toggle('on', b.dataset.fs === v));
+}
+(function settingsInit() {
+  applyFs(lsGet(FS_KEY) || 'md');
+  $$('.fsbtn').forEach(b => b.addEventListener('click', () => applyFs(b.dataset.fs)));
+  $('#gear').addEventListener('click', () => {
+    $('#home').hidden = true; $('#sheet').hidden = true; $('#reminders').hidden = true; $('#settings').hidden = false;
+    window.scrollTo(0, 0);
+  });
+  $('#back3').addEventListener('click', () => {
+    $('#settings').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0);
+  });
+  $('#setBackupBtn').addEventListener('click', () => $('#backupBtn').click());
+  $('#setRestoreBtn').addEventListener('click', () => $('#restoreBtn').click());
 })();
 
 /* ---------- start ---------- */
