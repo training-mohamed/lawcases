@@ -255,6 +255,10 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <div class="sp"></div>
     <button class="back danger" id="delCase">حذف الملف</button>
   </div>
+  <div class="btns col" style="margin:10px 14px 0">
+    <button id="casePdfShare">مشاركة الملف PDF</button>
+    <button id="casePdfSave">حفظ الملف على الجهاز</button>
+  </div>
   <div class="sheet">
     <div class="head">
       <div class="box">
@@ -1332,9 +1336,204 @@ function sessionEvent(c, s) {
 }
 const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B00A60" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 13v4M10 15h4"/></svg>';
 
+/* ---------- case PDF (share / save) ---------- */
+function pdfSafeName(c) {
+  const bits = [];
+  if (c.caseNumber) bits.push('قضية-' + String(c.caseNumber));
+  if (c.year) bits.push(String(c.year));
+  if (!bits.length) bits.push('ملف-قضية');
+  return bits.join('-') + '-' + fmtFile(todayISO()) + '.pdf';
+}
+function pdfLines(ctx, text, maxW) {
+  const words = String(text == null ? '' : text).split(' ');
+  const out = []; let line = '';
+  for (const w of words) {
+    if (w === '') continue;
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { out.push(line); line = w; } else { line = test; }
+  }
+  if (line) out.push(line);
+  return out.length ? out : [''];
+}
+function pdfLoadImg(src) {
+  return new Promise(function (res) {
+    const im = new Image();
+    im.onload = function () { res(im); };
+    im.onerror = function () { res(null); };
+    try { im.src = src; } catch (e) { res(null); }
+  });
+}
+async function pdfRenderCase(c) {
+  const W = 1240, H = 1754, M = 70, CW = W - 2 * M;
+  const pages = [];
+  let cv = null, ctx = null, y = 0;
+  function newPage() {
+    cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    pages.push(cv); y = M;
+  }
+  function need(h) { if (y + h > H - M) newPage(); }
+  function setFont(size, bold) { ctx.font = (bold ? '700 ' : '400 ') + size + 'px Tahoma, "Segoe UI", "Noto Naskh Arabic", Arial, sans-serif'; }
+  function para(text, size, bold, color) {
+    const s = String(text == null ? '' : text);
+    if (!s.trim()) return;
+    setFont(size, bold); ctx.fillStyle = color || '#151515';
+    const chunks = s.split(String.fromCharCode(10));
+    for (const ch of chunks) {
+      const ls = pdfLines(ctx, ch, CW);
+      for (const l of ls) { need(size * 1.75); ctx.fillText(l, W - M, y); y += size * 1.75; }
+    }
+  }
+  function head(text) { need(70); y += 22; para(text, 27, true, '#B00A60'); y += 4; }
+  function field(label, val) {
+    const v = String(val == null ? '' : val).trim();
+    if (!v) return;
+    para(label + ': ' + v, 21, false);
+  }
+  newPage();
+  para('ملف قضية', 34, true, '#B00A60');
+  y += 6;
+  para(caseLabel(c), 26, true);
+  y += 10;
+  head('بيانات الملف');
+  field('رقم الدعوى', c.caseNumber);
+  field('السنة', c.year);
+  field('المحكمة', c.court);
+  field('رقم الدائرة', c.circuit);
+  field('توكيل رقم', c.poaNumber);
+  field('تاريخ التوكيل', fmtD(c.poaDate));
+  field('تاريخ رفع الدعوى', fmtD(c.filingDate));
+  head('الأطراف');
+  field('اسم المدعي', c.plaintiff);
+  field('عنوان المدعي', c.plaintiffAddress);
+  field('رقم تليفون المدعي', c.plaintiffPhone);
+  field('اسم المدعي عليه', c.defendant);
+  field('عنوان المدعي عليه', c.defendantAddress);
+  field('رقم تليفون المدعي عليه', c.defendantPhone);
+  field('موضوع الدعوى', c.subject);
+  if (c.client || c.clientAddress) {
+    head('بيانات قديمة');
+    field('الموكل', c.client);
+    field('عنوان الموكل', c.clientAddress);
+  }
+  head('مكان الجلسة');
+  field('مكان انعقاد الجلسة', c.venue);
+  field('الدور', c.floor);
+  field('القاعة', c.hall);
+  field('جلسات يوم', c.sessionDay);
+  field('جلسات الأسبوع', c.sessionWeek);
+  head('الجلسات');
+  const sessions = (c.sessions || []).slice().sort(function (a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : 1; });
+  if (!sessions.length) para('مفيش جلسات مسجلة.', 20, false, '#666');
+  for (const s of sessions) {
+    need(120);
+    para('جلسة ' + fmtD(s.date), 23, true);
+    para('ما تم فيها من دفاع: ' + (s.done || '—'), 20, false);
+    para('القرار: ' + (s.decision || '—'), 20, false);
+    para('ملاحظات: ' + (s.notes || '—'), 20, false);
+    y += 12;
+  }
+  head('الإجراءات القادمة');
+  const acts = (c.actions || []).slice().sort(function (a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : 1; });
+  if (!acts.length) para('مفيش إجراءات مسجلة.', 20, false, '#666');
+  for (const a of acts) { need(60); para((a.name || 'إجراء') + ' — ' + fmtD(a.date), 21, false); y += 6; }
+  head('المستندات');
+  const files = c.files || [];
+  if (!files.length) para('مفيش مستندات مرفقة.', 20, false, '#666');
+  for (const f of files) { need(50); para((f.name || 'مستند') + ' — ' + fileExt(f.name, f.type) + (f.size ? ' — ' + fileSize(f.size) : ''), 20, false); y += 6; }
+  head('صور المستندات');
+  const docs = c.docs || [];
+  if (!docs.length) para('مفيش صور مستندات.', 20, false, '#666');
+  for (let i = 0; i < docs.length; i++) {
+    const p = docs[i];
+    const img = await pdfLoadImg(p.data);
+    if (!img || !img.width) { para('صورة مستند (مقدرتش أفتحها)', 19, false, '#666'); continue; }
+    let w = Math.min(CW, img.width), h = img.height * (w / img.width);
+    if (h > 560) { h = 560; w = img.width * (h / img.height); }
+    need(h + 40);
+    ctx.drawImage(img, W - M - w, y, w, h);
+    y += h + 10;
+    para('صورة ' + (i + 1) + ' من ' + docs.length, 17, false, '#666');
+    y += 10;
+  }
+  need(40);
+  para('اتولد من تطبيق ملفات القضايا — ' + fmtWhen(Date.now()), 17, false, '#777');
+  return pages;
+}
+function pdfJpegFromCanvas(cv) {
+  const url = cv.toDataURL('image/jpeg', 0.8);
+  const b = atob(String(url).split(',')[1] || '');
+  const bytes = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
+  return { bytes: bytes, w: cv.width, h: cv.height };
+}
+function pdfAssemble(imgs) {
+  const enc = new TextEncoder();
+  const parts = []; let total = 0; const off = {};
+  function add(x) { const b = (typeof x === 'string') ? enc.encode(x) : x; parts.push(b); total += b.length; }
+  add('%PDF-1.4' + String.fromCharCode(10));
+  add(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  const n = imgs.length;
+  const pO = function (i) { return 3 + i * 3; };
+  const cO = function (i) { return 4 + i * 3; };
+  const gO = function (i) { return 5 + i * 3; };
+  off[1] = total; add('1 0 obj' + String.fromCharCode(10) + '<< /Type /Catalog /Pages 2 0 R >>' + String.fromCharCode(10) + 'endobj' + String.fromCharCode(10));
+  const kids = [];
+  for (let i = 0; i < n; i++) kids.push(pO(i) + ' 0 R');
+  off[2] = total; add('2 0 obj' + String.fromCharCode(10) + '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>' + String.fromCharCode(10) + 'endobj' + String.fromCharCode(10));
+  const NL = String.fromCharCode(10);
+  for (let i = 0; i < n; i++) {
+    const im = imgs[i];
+    const pw = 595.28, ph = 841.89;
+    off[pO(i)] = total; add(pO(i) + ' 0 obj' + NL + '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + gO(i) + ' 0 R >> >> /Contents ' + cO(i) + ' 0 R >>' + NL + 'endobj' + NL);
+    const content = 'q' + NL + pw + ' 0 0 ' + ph + ' 0 0 cm' + NL + '/Im0 Do' + NL + 'Q' + NL;
+    off[cO(i)] = total; add(cO(i) + ' 0 obj' + NL + '<< /Length ' + content.length + ' >>' + NL + 'stream' + NL + content + 'endstream' + NL + 'endobj' + NL);
+    off[gO(i)] = total; add(gO(i) + ' 0 obj' + NL + '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>' + NL + 'stream' + NL);
+    add(im.bytes);
+    add(NL + 'endstream' + NL + 'endobj' + NL);
+  }
+  const xrefStart = total;
+  const size = 3 + n * 3;
+  let xref = 'xref' + NL + '0 ' + size + NL + '0000000000 65535 f ' + NL;
+  for (let k = 1; k < size; k++) xref += String(off[k]).padStart(10, '0') + ' 00000 n ' + NL;
+  add(xref);
+  add('trailer' + NL + '<< /Size ' + size + ' /Root 1 0 R >>' + NL + 'startxref' + NL + xrefStart + NL + '%%EOF' + NL);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function pdfBuildCase(c) {
+  const pages = await pdfRenderCase(c);
+  const imgs = pages.map(pdfJpegFromCanvas);
+  return pdfAssemble(imgs);
+}
+async function pdfCaseAction(share) {
+  const c = cur(); if (!c) return;
+  const btn = share ? $('#casePdfShare') : $('#casePdfSave');
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'بيتجهز…'; }
+  try {
+    const blob = await pdfBuildCase(c);
+    const name = pdfSafeName(c);
+    const f = new File([blob], name, { type: 'application/pdf' });
+    if (share && navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f], title: name });
+    } else {
+      downloadFile(f);
+      alert('الملف جاهز على تليفونك: ' + name);
+    }
+  } catch (e) {
+    alert('مقدرتش أطلع ملف PDF. جرّب تاني.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+$('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); });
+$('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
+
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v48';
-const APP_VERSION = 48;
+const BUILD = 'lawcases-v49';
+const APP_VERSION = 49;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -1957,6 +2156,9 @@ const FR = [
   ['يوم/شهر/سنة', 'day/month/year'],
   ['الإصدار ', 'Version '],
   ['تحقق من التحديث', 'Check for update'],
+  ['مشاركة الملف PDF', 'Share case as PDF'],
+  ['حفظ الملف على الجهاز', 'Save case to device'],
+  ['بيتجهز…', 'Preparing…'],
   ['لو التطبيق مش واخد آخر تحديث، دوس هنا: بيمسح الكاش ويجيب النسخة الجديدة.', 'If the app is not on the latest version, tap here: it clears the cache and loads the new one.'],
   ['بيتحقق…', 'Checking…'],
   [' · مشاركة الملفات: ', ' · file sharing: '],
