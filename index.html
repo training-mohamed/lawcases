@@ -848,7 +848,7 @@ function paintDayList() {
 /* ---------- phone back button (Android) ---------- */
 let navDepth = 0;
 let camFromSheet = false;
-function navPush() { navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
+function navPush() { if (navSkipPush) { navSkipPush = false; return; } navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
 function navTop() {
   const cam = $('#camView'); if (cam && !cam.hidden) return 'cam';
   const dc = $('#docChoice'); if (dc && !dc.hidden) return 'docChoice';
@@ -870,8 +870,13 @@ function navClose() {
   return true;
 }
 function navBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) {} } navClose(); }
-window.addEventListener('popstate', () => { if (navDepth > 0) navDepth--; navClose(); });
+window.addEventListener('popstate', () => { navBoot = null; navBootEntry = false; if (navDepth > 0) navDepth--; navClose(); });
 const NAV_KEY = 'lc.nav';
+let navBoot = null, navBootEntry = false, navSkipPush = false;
+try { const raw0 = sessionStorage.getItem(NAV_KEY); if (raw0) navBoot = JSON.parse(raw0); } catch (e) {}
+if (navBoot && navBoot.v && navBoot.v !== 'home') {
+  try { history.replaceState({ lc: 0 }, ''); history.pushState({ lc: 1 }, ''); navDepth = 1; navBootEntry = true; } catch (e) { navBoot = null; }
+}
 let navSaveT = null;
 function saveNav() {
   try {
@@ -881,19 +886,24 @@ function saveNav() {
   } catch (e) {}
 }
 function restoreNav() {
-  let st = null;
-  try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {}
-  if (!st || !st.v || st.v === 'home') return false;
+  let st = navBoot;
+  if (!st) { try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {} }
+  navBoot = null;
+  if (!st || !st.v || st.v === 'home') { navBootEntry = false; return false; }
+  navSkipPush = navBootEntry;
+  navBootEntry = false;
   if (st.v === 'sheet' || st.v === 'cam' || st.v === 'docChoice') {
     const c = cases.find(x => x.id === st.caseId);
-    if (!c) return false;
+    if (!c) { navSkipPush = false; if (navDepth > 0) { navDepth = 0; try { history.back(); } catch (e) {} } return false; }
     openCase(c.id);
+    navSkipPush = false;
     setTimeout(() => { try { window.scrollTo(0, st.y || 0); } catch (e) {} }, 150);
     return true;
   }
-  if (st.v === 'settings') { navPush(); showView('#settings'); return true; }
-  if (st.v === 'reminders') { navPush(); renderReminders(); return true; }
-  if (st.v === 'dayView') { navPush(); if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
+  if (st.v === 'settings') { navPush(); navSkipPush = false; showView('#settings'); return true; }
+  if (st.v === 'reminders') { navPush(); navSkipPush = false; renderReminders(); return true; }
+  if (st.v === 'dayView') { navPush(); navSkipPush = false; if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
+  navSkipPush = false;
   return false;
 }
 window.addEventListener('scroll', () => { clearTimeout(navSaveT); navSaveT = setTimeout(saveNav, 300); }, { passive: true });
