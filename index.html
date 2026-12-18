@@ -214,6 +214,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
 </style>
 </head>
 <body>
+<script>(function(){try{if(!history.state||!history.state.lc){history.replaceState({lc:'base'},'');}if(!history.state||history.state.lc!=='spare'){history.pushState({lc:'spare'},'');}}catch(e){}})();</script>
 <section id="home" class="view">
   <div class="topbar">
     <div class="brand">
@@ -907,9 +908,8 @@ function paintDayList() {
   renderSessionRows('#dayList', list, 'مفيش جلسات قدام على يوم ' + DAY_NAMES[dayPick - 1] + ' في أي ملف.');
 }
 /* ---------- phone back button (Android) ---------- */
-let navDepth = 0;
 let camFromSheet = false;
-function navPush() { if (navSkipPush) { navSkipPush = false; return; } navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
+function navPush() { try { if (!history.state || history.state.lc !== 'spare') { history.pushState({ lc: 'spare' }, ''); } } catch (e) {} }
 function navTop() {
   const cam = $('#camView'); if (cam && !cam.hidden) return 'cam';
   const dc = $('#docChoice'); if (dc && !dc.hidden) return 'docChoice';
@@ -931,20 +931,19 @@ function navClose() {
   showView('#home'); renderHome(); window.scrollTo(0, 0);
   return true;
 }
-function navBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) {} } navClose(); }
-let navReady = false;
+function navBack() { navClose(); }
 window.addEventListener('popstate', () => {
-  navBoot = null; navBootEntry = false;
-  if (!navReady) return;
-  if (navDepth > 0) navDepth--;
+  const wasOpen = !!navTop();
+  if (!wasOpen) {
+    let pending = null;
+    try { pending = sessionStorage.getItem(NAV_KEY); } catch (e) {}
+    if (pending && pending.indexOf('"v":"home"') === -1) { navPush(); }
+    return;
+  }
   navClose();
+  if (navTop()) { navPush(); }
 });
 const NAV_KEY = 'lc.nav';
-let navBoot = null, navBootEntry = false, navSkipPush = false;
-try { const raw0 = sessionStorage.getItem(NAV_KEY); if (raw0) navBoot = JSON.parse(raw0); } catch (e) {}
-if (navBoot && navBoot.v && navBoot.v !== 'home') {
-  try { history.replaceState({ lc: 0 }, ''); history.pushState({ lc: 1 }, ''); navDepth = 1; navBootEntry = true; } catch (e) { navBoot = null; navBootEntry = false; navDepth = 0; }
-}
 let navSaveT = null;
 function saveNav() {
   try {
@@ -954,24 +953,19 @@ function saveNav() {
   } catch (e) {}
 }
 function restoreNav() {
-  let st = navBoot;
-  if (!st) { try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {} }
-  navBoot = null;
-  if (!st || !st.v || st.v === 'home') { navBootEntry = false; return false; }
-  navSkipPush = navBootEntry;
-  navBootEntry = false;
+  let st = null;
+  try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {}
+  if (!st || !st.v || st.v === 'home') return false;
   if (st.v === 'sheet' || st.v === 'cam' || st.v === 'docChoice') {
     const c = cases.find(x => x.id === st.caseId);
-    if (!c) { navSkipPush = false; if (navDepth > 0) { navDepth = 0; try { history.back(); } catch (e) {} } return false; }
+    if (!c) return false;
     openCase(c.id);
-    navSkipPush = false;
     setTimeout(() => { try { window.scrollTo(0, st.y || 0); } catch (e) {} }, 150);
     return true;
   }
-  if (st.v === 'settings') { navPush(); navSkipPush = false; showView('#settings'); return true; }
-  if (st.v === 'reminders') { navPush(); navSkipPush = false; renderReminders(); return true; }
-  if (st.v === 'dayView') { navPush(); navSkipPush = false; if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
-  navSkipPush = false;
+  if (st.v === 'settings') { navPush(); showView('#settings'); return true; }
+  if (st.v === 'reminders') { navPush(); renderReminders(); return true; }
+  if (st.v === 'dayView') { navPush(); if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
   return false;
 }
 window.addEventListener('scroll', () => { clearTimeout(navSaveT); navSaveT = setTimeout(saveNav, 300); }, { passive: true });
@@ -1638,8 +1632,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v53';
-const APP_VERSION = 53;
+const BUILD = 'lawcases-v54';
+const APP_VERSION = 54;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -2397,10 +2391,6 @@ function applyFs(v) {
   try { history.replaceState({ lc: 0 }, ''); } catch (e) {}
   renderHome();
   try { restoreNav(); } catch (e) {}
-  setTimeout(() => {
-    if (navTop() && navDepth === 0) { navDepth = 1; try { history.pushState({ lc: 1 }, ''); } catch (e) {} }
-    navReady = true;
-  }, 500);
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
   backupState();
