@@ -120,7 +120,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt .dtv{position:absolute; right:0; left:21px; font-size:12.5px; color:#151515; pointer-events:none;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .dt .dtv.empty{color:#9a9a9a; font-size:11.5px}
-.dt input.dtnative{position:absolute; left:0; top:0; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0}
+.dt input.dtnative{position:fixed; top:-2000px; left:-2000px; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0}
 .dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
@@ -429,8 +429,14 @@ function parseD(raw) {
   const ar = '٠١٢٣٤٥٦٧٨٩', en = '0123456789';
   let out = '';
   for (const ch of s) { const k = ar.indexOf(ch); out += (k === -1 ? ch : en[k]); }
-  const parts = out.replace(/,/g, '/').split('/').map(x => x.trim()).filter(x => x !== '');
-  if (parts.length !== 3) return '';
+  let parts = out.replace(/,/g, '/').split('/').map(x => x.trim()).filter(x => x !== '');
+  if (parts.length !== 3) {
+    let dg = '';
+    for (const ch of out) { if (ch >= '0' && ch <= '9') dg += ch; }
+    if (dg.length === 8) { parts = [dg.slice(0, 2), dg.slice(2, 4), dg.slice(4)]; }
+    else if (dg.length === 6) { parts = [dg.slice(0, 2), dg.slice(2, 4), dg.slice(4)]; }
+    else { return ''; }
+  }
   let d = Number(parts[0]), mo = Number(parts[1]), y = Number(parts[2]);
   if (!isFinite(d) || !isFinite(mo) || !isFinite(y)) return '';
   if (y < 100) y = 2000 + y;
@@ -891,7 +897,7 @@ function paintDayList() {
 /* ---------- phone back button (Android) ---------- */
 let navDepth = 0;
 let camFromSheet = false;
-function navPush() { navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
+function navPush() { if (navSkipPush) { navSkipPush = false; return; } navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
 function navTop() {
   const cam = $('#camView'); if (cam && !cam.hidden) return 'cam';
   const dc = $('#docChoice'); if (dc && !dc.hidden) return 'docChoice';
@@ -913,8 +919,21 @@ function navClose() {
   return true;
 }
 function navBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) {} } navClose(); }
-window.addEventListener('popstate', () => { if (navDepth > 0) navDepth--; navClose(); });
+window.addEventListener('popstate', () => {
+  navBoot = null; navBootEntry = false;
+  if (navDepth > 0) navDepth--;
+  navClose();
+  setTimeout(() => {
+    if (navDepth > 0 && !navTop()) { navDepth--; try { history.back(); } catch (e) { navDepth = 0; } }
+  }, 80);
+});
+window.addEventListener('pageshow', () => { if (navTop() && navDepth === 0) { navDepth = 1; try { history.pushState({ lc: 1 }, ''); } catch (e) {} } });
 const NAV_KEY = 'lc.nav';
+let navBoot = null, navBootEntry = false, navSkipPush = false;
+try { const raw0 = sessionStorage.getItem(NAV_KEY); if (raw0) navBoot = JSON.parse(raw0); } catch (e) {}
+if (navBoot && navBoot.v && navBoot.v !== 'home') {
+  try { history.replaceState({ lc: 0 }, ''); history.pushState({ lc: 1 }, ''); navDepth = 1; navBootEntry = true; } catch (e) { navBoot = null; navBootEntry = false; navDepth = 0; }
+}
 let navSaveT = null;
 function saveNav() {
   try {
@@ -924,19 +943,24 @@ function saveNav() {
   } catch (e) {}
 }
 function restoreNav() {
-  let st = null;
-  try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {}
-  if (!st || !st.v || st.v === 'home') return false;
+  let st = navBoot;
+  if (!st) { try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {} }
+  navBoot = null;
+  if (!st || !st.v || st.v === 'home') { navBootEntry = false; return false; }
+  navSkipPush = navBootEntry;
+  navBootEntry = false;
   if (st.v === 'sheet' || st.v === 'cam' || st.v === 'docChoice') {
     const c = cases.find(x => x.id === st.caseId);
-    if (!c) return false;
+    if (!c) { navSkipPush = false; if (navDepth > 0) { navDepth = 0; try { history.back(); } catch (e) {} } return false; }
     openCase(c.id);
+    navSkipPush = false;
     setTimeout(() => { try { window.scrollTo(0, st.y || 0); } catch (e) {} }, 150);
     return true;
   }
-  if (st.v === 'settings') { navPush(); showView('#settings'); return true; }
-  if (st.v === 'reminders') { navPush(); renderReminders(); return true; }
-  if (st.v === 'dayView') { navPush(); if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
+  if (st.v === 'settings') { navPush(); navSkipPush = false; showView('#settings'); return true; }
+  if (st.v === 'reminders') { navPush(); navSkipPush = false; renderReminders(); return true; }
+  if (st.v === 'dayView') { navPush(); navSkipPush = false; if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
+  navSkipPush = false;
   return false;
 }
 window.addEventListener('scroll', () => { clearTimeout(navSaveT); navSaveT = setTimeout(saveNav, 300); }, { passive: true });
@@ -1532,8 +1556,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v49';
-const APP_VERSION = 49;
+const BUILD = 'lawcases-v50';
+const APP_VERSION = 50;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
