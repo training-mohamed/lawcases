@@ -120,6 +120,10 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt .dtv{position:absolute; right:0; left:21px; font-size:12.5px; color:#151515; pointer-events:none;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .dt .dtv.empty{color:#9a9a9a; font-size:11.5px}
+.dt input.dtnative{position:absolute; left:0; top:0; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0}
+.dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
+.dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
+.dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
 .cal{border:0; background:transparent; padding:3px; display:grid; place-items:center; cursor:pointer; flex:0 0 auto}
 .cal:active{opacity:.6}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
@@ -414,6 +418,21 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const fmtD = iso => { if (!iso) return ''; const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; };
 const fmtFile = iso => { const v = fmtD(iso); return v.split('/').join('-'); };
+function parseD(raw) {
+  let s = String(raw == null ? '' : raw);
+  const ar = '٠١٢٣٤٥٦٧٨٩', en = '0123456789';
+  let out = '';
+  for (const ch of s) { const k = ar.indexOf(ch); out += (k === -1 ? ch : en[k]); }
+  const parts = out.replace(/,/g, '/').split('/').map(x => x.trim()).filter(x => x !== '');
+  if (parts.length !== 3) return '';
+  let d = Number(parts[0]), mo = Number(parts[1]), y = Number(parts[2]);
+  if (!isFinite(d) || !isFinite(mo) || !isFinite(y)) return '';
+  if (y < 100) y = 2000 + y;
+  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1) return '';
+  const dim = new Date(y, mo, 0).getDate();
+  if (d > dim) return '';
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
 function decorateDates(root) {
   (root || document).querySelectorAll('input[type=date]').forEach(inp => {
     if (inp.dataset.dt) { if (inp._sync) inp._sync(); return; }
@@ -422,8 +441,10 @@ function decorateDates(root) {
     wrap.className = 'dt';
     inp.parentNode.insertBefore(wrap, inp);
     wrap.appendChild(inp);
-    const lab = document.createElement('span');
-    lab.className = 'dtv';
+    inp.classList.add('dtnative');
+    const lab = document.createElement('input');
+    lab.type = 'text'; lab.className = 'dtv'; lab.placeholder = 'يوم/شهر/سنة';
+    lab.setAttribute('inputmode', 'numeric'); lab.setAttribute('autocomplete', 'off');
     wrap.appendChild(lab);
     const ico = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     ico.setAttribute('class', 'dti'); ico.setAttribute('viewBox', '0 0 24 24');
@@ -433,12 +454,28 @@ function decorateDates(root) {
     wrap.appendChild(ico);
     const sync = () => {
       const v = inp.value;
-      lab.textContent = v ? fmtD(v) : 'يوم/شهر/سنة';
-      lab.classList.toggle('empty', !v);
+      lab.value = v ? fmtD(v) : '';
     };
     inp._sync = sync;
     inp.addEventListener('input', sync);
     inp.addEventListener('change', sync);
+    const commit = () => {
+      const raw = String(lab.value || '').trim();
+      if (!raw) {
+        if (inp.value) { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }
+        sync(); return;
+      }
+      const iso = parseD(raw);
+      if (!iso) { alert('التاريخ مش صح. اكتبه كده: يوم/شهر/سنة — مثال 22/12/2026'); sync(); return; }
+      inp.value = iso;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      sync();
+    };
+    lab.addEventListener('blur', commit);
+    lab.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); lab.blur(); } });
+    ico.style.pointerEvents = 'auto'; ico.style.cursor = 'pointer';
+    ico.addEventListener('click', () => { try { inp.showPicker(); } catch (e) { try { inp.click(); } catch (e2) {} } });
     sync();
   });
 }
@@ -848,7 +885,7 @@ function paintDayList() {
 /* ---------- phone back button (Android) ---------- */
 let navDepth = 0;
 let camFromSheet = false;
-function navPush() { if (navSkipPush) { navSkipPush = false; return; } navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
+function navPush() { navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
 function navTop() {
   const cam = $('#camView'); if (cam && !cam.hidden) return 'cam';
   const dc = $('#docChoice'); if (dc && !dc.hidden) return 'docChoice';
@@ -870,13 +907,8 @@ function navClose() {
   return true;
 }
 function navBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) {} } navClose(); }
-window.addEventListener('popstate', () => { navBoot = null; navBootEntry = false; if (navDepth > 0) navDepth--; navClose(); });
+window.addEventListener('popstate', () => { if (navDepth > 0) navDepth--; navClose(); });
 const NAV_KEY = 'lc.nav';
-let navBoot = null, navBootEntry = false, navSkipPush = false;
-try { const raw0 = sessionStorage.getItem(NAV_KEY); if (raw0) navBoot = JSON.parse(raw0); } catch (e) {}
-if (navBoot && navBoot.v && navBoot.v !== 'home') {
-  try { history.replaceState({ lc: 0 }, ''); history.pushState({ lc: 1 }, ''); navDepth = 1; navBootEntry = true; } catch (e) { navBoot = null; }
-}
 let navSaveT = null;
 function saveNav() {
   try {
@@ -886,24 +918,19 @@ function saveNav() {
   } catch (e) {}
 }
 function restoreNav() {
-  let st = navBoot;
-  if (!st) { try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {} }
-  navBoot = null;
-  if (!st || !st.v || st.v === 'home') { navBootEntry = false; return false; }
-  navSkipPush = navBootEntry;
-  navBootEntry = false;
+  let st = null;
+  try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {}
+  if (!st || !st.v || st.v === 'home') return false;
   if (st.v === 'sheet' || st.v === 'cam' || st.v === 'docChoice') {
     const c = cases.find(x => x.id === st.caseId);
-    if (!c) { navSkipPush = false; if (navDepth > 0) { navDepth = 0; try { history.back(); } catch (e) {} } return false; }
+    if (!c) return false;
     openCase(c.id);
-    navSkipPush = false;
     setTimeout(() => { try { window.scrollTo(0, st.y || 0); } catch (e) {} }, 150);
     return true;
   }
-  if (st.v === 'settings') { navPush(); navSkipPush = false; showView('#settings'); return true; }
-  if (st.v === 'reminders') { navPush(); navSkipPush = false; renderReminders(); return true; }
-  if (st.v === 'dayView') { navPush(); navSkipPush = false; if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
-  navSkipPush = false;
+  if (st.v === 'settings') { navPush(); showView('#settings'); return true; }
+  if (st.v === 'reminders') { navPush(); renderReminders(); return true; }
+  if (st.v === 'dayView') { navPush(); if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
   return false;
 }
 window.addEventListener('scroll', () => { clearTimeout(navSaveT); navSaveT = setTimeout(saveNav, 300); }, { passive: true });
