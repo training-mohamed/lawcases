@@ -1333,8 +1333,8 @@ function sessionEvent(c, s) {
 const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B00A60" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 13v4M10 15h4"/></svg>';
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v47';
-const APP_VERSION = 47;
+const BUILD = 'lawcases-v48';
+const APP_VERSION = 48;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -2109,7 +2109,10 @@ function applyFs(v) {
       const d = ev.data || {};
       if (d.type !== 'sw-active') return;
       swSaid = true;
-      if (d.ver && d.ver !== BUILD) { location.reload(); }
+      if (d.ver && d.ver !== BUILD) {
+        try { if (sessionStorage.getItem('lc.swVer') === d.ver) return; sessionStorage.setItem('lc.swVer', d.ver); } catch (e) {}
+        location.reload();
+      }
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       setTimeout(() => {
