@@ -179,6 +179,20 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
 .frow .fs{font-size:11px; color:var(--ink-2); margin-top:2px}
 .frow .fo{border:1px solid #e0d3da; background:#fff; border-radius:8px; padding:7px 9px; font-size:12px; cursor:pointer}
 .frow .fx{border:0; background:transparent; color:#a8004f; font-size:17px; padding:4px; cursor:pointer}
+/* ---- session lists ---- */
+.quick{display:flex; gap:8px; margin:0 0 10px}
+.qbtn{flex:1; border:1px solid #e0d3da; background:#fff; border-radius:12px; padding:10px 8px; font-size:12.5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; color:#151515}
+.qbtn:active{background:#fdf6fa}
+.qn{background:var(--pink); color:#fff; border-radius:9px; font-size:10.5px; padding:1px 6px; font-weight:700}
+.srow{display:flex; align-items:center; gap:10px; border:1px solid #e6dde2; border-right:4px solid var(--pink); border-radius:12px; background:#fff; padding:10px 12px; margin-bottom:8px; cursor:pointer}
+.srow:active{background:#fdf6fa}
+.srow .sd{flex:0 0 auto; text-align:center; min-width:52px}
+.srow .sd .d1{font-size:15px; font-weight:700; color:var(--pink-d)}
+.srow .sd .d2{font-size:10.5px; color:var(--ink-2)}
+.srow .sm{flex:1; min-width:0}
+.srow .s1{font-size:13.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.srow .s2{font-size:11.5px; color:var(--ink-2); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.srow .s3{font-size:11px; color:var(--pink-d); margin-top:3px}
 </style>
 </head>
 <body>
@@ -211,6 +225,11 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     </svg>
     <input id="q" type="search" autocomplete="off" placeholder="ابحث برقم الدعوى أو الموكل أو المدعي أو المدعي عليه">
     <button class="x" id="clearQ" hidden aria-label="مسح">×</button>
+  </div>
+
+  <div class="quick">
+    <button class="qbtn" id="openToday">جلسات اليوم <span class="qn" id="todayCount" hidden>0</span></button>
+    <button class="qbtn" id="openWeek">جلسات الأسبوع <span class="qn" id="weekCount" hidden>0</span></button>
   </div>
 
   <div class="due" id="backupNudge" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
@@ -250,6 +269,9 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
       <div class="ln"><label>عنوان المدعي عليه</label><input data-k="defendantAddress"></div>
       <div class="ln"><label>رقم تليفون المدعي عليه</label><input data-k="defendantPhone" type="tel" inputmode="tel"></div>
       <div class="ln"><label>موضوع الدعوى</label><textarea data-k="subject" rows="2"></textarea></div>
+      <div class="ln"><label>مكان انعقاد الجلسة</label><input data-k="venue"></div>
+      <div class="ln"><label>الدور</label><input data-k="floor"></div>
+      <div class="ln"><label>القاعة</label><input data-k="hall"></div>
     </div>
     <div class="secttl">الجلسات</div>
     <div id="sessList"></div>
@@ -296,6 +318,18 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.</div>
   <div class="mini" id="spaceInfo" style="margin-top:10px"></div>
   <input id="restoreInput" type="file" accept="application/json,.json" hidden>
+</section>
+
+<section id="dayView" class="view" hidden>
+  <div class="sheetbar"><button class="back" id="backDay">› كل الملفات</button></div>
+  <div class="secttl" id="dayTitle" style="margin-top:4px">جلسات اليوم</div>
+  <div id="dayList"></div>
+</section>
+
+<section id="weekView" class="view" hidden>
+  <div class="sheetbar"><button class="back" id="backWeek">› كل الملفات</button></div>
+  <div class="secttl" id="weekTitle" style="margin-top:4px">جلسات الأسبوع</div>
+  <div id="weekList"></div>
 </section>
 
 <section id="settings" class="view" hidden>
@@ -435,6 +469,7 @@ let cases = [], currentId = null, q = '';
 function blankCase() {
   return { id: uid(), caseNumber: '', year: '', court: '', circuit: '', poaNumber: '', poaDate: '',
     filingDate: '', client: '', clientAddress: '', plaintiff: '', defendant: '', defendantAddress: '',
+    plaintiffAddress: '', plaintiffPhone: '', defendantPhone: '', venue: '', floor: '', hall: '',
     subject: '', sessions: [], docs: [], files: [], reminders: [], createdAt: Date.now(), updatedAt: Date.now() };
 }
 const cur = () => cases.find(c => c.id === currentId) || null;
@@ -519,7 +554,7 @@ function renderHome() {
   const needle = norm(q);
   let list = cases.slice();
   if (needle) {
-    list = list.filter(c => [c.caseNumber, c.year, c.client, c.clientAddress, c.plaintiff, c.plaintiffAddress, c.plaintiffPhone, c.defendant, c.defendantAddress, c.defendantPhone, c.court, c.subject, c.caseNumber + '/' + c.year]
+    list = list.filter(c => [c.caseNumber, c.year, c.client, c.clientAddress, c.plaintiff, c.plaintiffAddress, c.plaintiffPhone, c.defendant, c.defendantAddress, c.defendantPhone, c.court, c.venue, c.floor, c.hall, c.subject, c.caseNumber + '/' + c.year]
       .some(v => norm(v).includes(needle)));
   }
   list.sort((a, b) => {
@@ -545,6 +580,9 @@ function renderHome() {
   $('#empty').hidden = !((total === 0) || (needle && !list.length));
 
   backupState();
+  const tc = $('#todayCount'), wc = $('#weekCount');
+  if (tc) { const n = sessionsOnDay(todayISO()).length; tc.textContent = n; tc.hidden = !n; }
+  if (wc) { const n = sessionsInWeek().length; wc.textContent = n; wc.hidden = !n; }
   const due = allReminders().filter(x => isDue(x.r));
   const badge = $('#bellBadge');
   badge.hidden = due.length === 0; badge.textContent = due.length;
@@ -694,6 +732,57 @@ $('#fileInput').addEventListener('change', async e => {
   }
   saveNow(); renderFiles(); spaceWarning();
 });
+
+function isoAddDays(n) {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function allSessions() {
+  const out = [];
+  cases.forEach(c => (c.sessions || []).forEach(s => { if (s && s.date) out.push({ c: c, s: s }); }));
+  out.sort((a, b) => (a.s.date < b.s.date ? -1 : a.s.date > b.s.date ? 1 : 0));
+  return out;
+}
+function sessionsOnDay(day) { return allSessions().filter(x => x.s.date === day); }
+function sessionsInWeek() { const from = todayISO(), to = isoAddDays(6); return allSessions().filter(x => x.s.date >= from && x.s.date <= to); }
+function placeLine(c) {
+  return [c.court, c.venue, c.floor ? 'الدور ' + c.floor : '', c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' · ');
+}
+function renderSessionList(boxSel, list, emptyText) {
+  const box = $(boxSel); if (!box) return;
+  box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="mini" style="padding:18px 0">' + esc(emptyText) + '</div>'; return; }
+  list.forEach(x => {
+    const c = x.c, s = x.s;
+    const row = document.createElement('div'); row.className = 'srow';
+    const parts = [c.plaintiff, c.defendant].filter(Boolean).join(' ضد ');
+    const day = String(s.date || '').split('-');
+    row.innerHTML = '<div class="sd"><div class="d1">' + esc(day[2] || '') + '/' + esc(day[1] || '') + '</div><div class="d2">' + esc(fmtD(s.date)) + '</div></div>' +
+      '<div class="sm"><div class="s1">' + esc(caseLabel(c)) + (parts ? ' — ' + esc(parts) : '') + '</div>' +
+      '<div class="s2">' + esc(placeLine(c) || 'من غير مكان') + '</div>' +
+      (s.done || s.notes ? '<div class="s3">' + esc((s.done || s.notes).slice(0, 60)) + '</div>' : '') + '</div>';
+    row.addEventListener('click', () => openCase(c.id));
+    box.appendChild(row);
+  });
+}
+function openDayView() {
+  $('#home').hidden = true; $('#sheet').hidden = true; $('#reminders').hidden = true; $('#settings').hidden = true;
+  $('#dayView').hidden = false;
+  $('#dayTitle').textContent = 'جلسات اليوم — ' + fmtD(todayISO());
+  renderSessionList('#dayList', sessionsOnDay(todayISO()), 'مفيش جلسات النهاردة.');
+  window.scrollTo(0, 0);
+}
+function openWeekView() {
+  $('#home').hidden = true; $('#sheet').hidden = true; $('#reminders').hidden = true; $('#settings').hidden = true;
+  $('#weekView').hidden = false;
+  $('#weekTitle').textContent = 'جلسات الأسبوع — من ' + fmtD(todayISO()) + ' لـ ' + fmtD(isoAddDays(6));
+  renderSessionList('#weekList', sessionsInWeek(), 'مفيش جلسات في الأسبوع الجاي.');
+  window.scrollTo(0, 0);
+}
+$('#openToday').addEventListener('click', openDayView);
+$('#openWeek').addEventListener('click', openWeekView);
+$('#backDay').addEventListener('click', () => { $('#dayView').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0); });
+$('#backWeek').addEventListener('click', () => { $('#weekView').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0); });
 
 function renderCaseRems() {
   const c = cur(); if (!c) return;
@@ -1003,6 +1092,9 @@ function caseInfo(c) {
   if (c.court) bits.push('المحكمة: ' + c.court);
   if (c.circuit) bits.push('الدائرة: ' + c.circuit);
   if (c.subject) bits.push('الموضوع: ' + c.subject);
+  if (c.venue) bits.push('مكان الانعقاد: ' + c.venue);
+  if (c.floor) bits.push('الدور: ' + c.floor);
+  if (c.hall) bits.push('القاعة: ' + c.hall);
   return bits.join(' — ');
 }
 function reminderEvent(c, r) {
@@ -1013,7 +1105,7 @@ function sessionEvent(c, s) {
   return { uid: 'sess-' + s.id, date: s.date,
     summary: 'جلسة ' + caseLabel(c) + (c.court ? ' — ' + c.court : ''),
     description: caseInfo(c) + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
-    location: c.court || '' };
+    location: [c.venue || c.court, c.floor ? 'الدور ' + c.floor : '', c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' — ') || c.court || '' };
 }
 const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B00A60" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 13v4M10 15h4"/></svg>';
 
@@ -1445,6 +1537,15 @@ const EN = {
   'المدعي عليه': 'Defendant',
   'عنوان الخصم': 'Defendant address',
   'موضوع الدعوى': 'Subject',
+  'مكان انعقاد الجلسة': 'Session venue',
+  'الدور': 'Floor',
+  'القاعة': 'Hall',
+  'جلسات اليوم': 'Today\'s sessions',
+  'جلسات الأسبوع': 'This week\'s sessions',
+  'مفيش جلسات النهاردة.': 'No sessions today.',
+  'مفيش جلسات في الأسبوع الجاي.': 'No sessions in the coming week.',
+  'من غير مكان': 'No venue set',
+  'مكان الانعقاد': 'Venue',
   'الجلسات': 'Sessions',
   '+ إضافة جلسة': '+ Add session',
   'صور المستندات': 'Document photos',
