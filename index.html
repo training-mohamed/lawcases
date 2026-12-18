@@ -604,6 +604,7 @@ function renderHome() {
   let list = cases.slice();
   if (needle) {
     list = list.filter(c => [c.caseNumber, c.year, c.client, c.clientAddress, c.plaintiff, c.plaintiffAddress, c.plaintiffPhone, c.defendant, c.defendantAddress, c.defendantPhone, c.court, c.venue, c.floor, c.hall, c.sessionDay, c.sessionWeek, c.subject, c.caseNumber + '/' + c.year]
+      .concat((c.sessions || []).flatMap(s => [s.done, s.decision, s.notes]))
       .some(v => norm(v).includes(needle)));
   }
   list.sort((a, b) => {
@@ -672,6 +673,8 @@ function renderSessions() {
         '<button class="del" data-act="delSess" aria-label="حذف الجلسة">×</button></div>' +
       '<div class="b"><div class="lbl">ما تم فيها من دفاع</div>' +
         '<textarea data-f="done" rows="2" placeholder="اكتب اللي حصل في الجلسة">' + esc(s.done || '') + '</textarea>' +
+        '<div class="lbl">القرار</div>' +
+        '<textarea data-f="decision" rows="2" placeholder="اكتب قرار المحكمة">' + esc(s.decision || '') + '</textarea>' +
         '<div class="lbl">ملاحظات</div>' +
         '<textarea data-f="notes" rows="1" placeholder="ملاحظات">' + esc(s.notes || '') + '</textarea>' +
         (s.date ? '<div class="mini" style="margin-top:6px;color:var(--pink-d)">تذكير تلقائي يوم ' + esc(fmtD(isoShift(s.date, -1))) + ' (اليوم اللي قبل الجلسة)</div>' : '') + '</div>';
@@ -1224,7 +1227,7 @@ function isoShift(iso, n) {
 function sessionEvent(c, s) {
   return { uid: 'sess-' + s.id, date: s.date,
     summary: 'جلسة ' + caseLabel(c) + (c.court ? ' — ' + c.court : ''),
-    description: caseInfo(c) + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
+    description: caseInfo(c) + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.decision ? '\nالقرار: ' + s.decision : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
     alarm: s.remId ? 'P1D' : '',
     location: [c.venue || c.court, c.floor ? 'الدور ' + c.floor : '', c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' — ') || c.court || '' };
 }
@@ -1820,6 +1823,8 @@ const FR = [
   [' من ', ' of '],
   ['ما تم فيها من دفاع', 'What was argued'],
   ['اكتب اللي حصل في الجلسة', 'What happened in the session'],
+  ['القرار', 'Decision'],
+  ['اكتب قرار المحكمة', 'Court decision'],
   ['ملاحظات', 'Notes'],
   ['اكتب تاريخ الجلسة الأول.', 'Enter the session date first.'],
   ['اكتب تاريخ التذكير الأول.', 'Enter the reminder date first.'],
