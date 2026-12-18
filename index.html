@@ -217,6 +217,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button id="backupBtn">نسخة احتياطية</button>
     <button id="restoreBtn">استرجاع نسخة</button>
   </div>
+  <div class="mini" style="margin-top:8px">لو تليفونك بيدعم المشاركة: بعد ما تدوس «نسخة احتياطية» هيطلعلك شيت المشاركة والملف جواه — اختار Instinct أو درايف أو واتساب وابعته. مفيش حاجة بتتبعت لوحدها، لازم انت تختار وتبعتها بنفسك.</div>
   <div class="mini" id="backupInfo" style="margin-top:12px"></div>
   <div class="mini" id="spaceInfo" style="margin-top:10px"></div>
   <input id="restoreInput" type="file" accept="application/json,.json" hidden>
@@ -762,16 +763,34 @@ function backupState() {
     } else nudge.hidden = true;
   }
 }
-$('#backupBtn').addEventListener('click', () => {
+function backupFile() {
   const payload = { app: 'lawcases', v: 1, at: new Date().toISOString(), cases };
-  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  return new File([JSON.stringify(payload)], 'cases-backup-' + todayISO() + '.json', { type: 'application/json' });
+}
+function downloadFile(file) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'cases-backup-' + todayISO() + '.json';
+  a.href = URL.createObjectURL(file); a.download = file.name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function backupDone() {
   try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
   backupState(); renderHome();
+}
+$('#backupBtn').addEventListener('click', async () => {
+  const file = backupFile();
+  const canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+  if (canShare) {
+    try {
+      await navigator.share({ files: [file], title: 'نسخة احتياطية — ملفات القضايا', text: 'نسخة احتياطية من تطبيق ملفات القضايا' });
+      backupDone();
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') { downloadFile(file); backupDone(); return; }
+    }
+  }
+  downloadFile(file); backupDone();
+  if (!canShare) alert('الملف نزل على تليفونك.\nالمتصفح ده مش بيدعم المشاركة المباشرة، تقدر تبعته بنفسك من مجلد التنزيلات (مثلاً تبعته على Instinct أو ترفعه على درايف).');
 });
 $('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
 $('#restoreInput').addEventListener('change', async e => {
