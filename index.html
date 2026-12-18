@@ -655,6 +655,7 @@ function openCase(id) {
   if (syncCaseReminders(c)) { Store.put(c); }
   renderSessions(); renderActions(); renderDocs(); renderFiles(); renderCaseRems(); decorateDates($('#sheet'));
   window.scrollTo(0, 0);
+  saveNav();
 }
 function autoGrow(t) { if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = Math.max(30, t.scrollHeight) + 'px'; } }
 
@@ -869,9 +870,38 @@ function navClose() {
 }
 function navBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) {} } navClose(); }
 window.addEventListener('popstate', () => { if (navDepth > 0) navDepth--; navClose(); });
+const NAV_KEY = 'lc.nav';
+let navSaveT = null;
+function saveNav() {
+  try {
+    const v = navTop() || 'home';
+    const st = { v: v, caseId: (v === 'sheet' || v === 'cam' || v === 'docChoice' ? currentId : null), y: Math.round(window.scrollY || 0), day: (typeof dayPick === 'number' ? dayPick : 0), t: Date.now() };
+    sessionStorage.setItem(NAV_KEY, JSON.stringify(st));
+  } catch (e) {}
+}
+function restoreNav() {
+  let st = null;
+  try { const raw = sessionStorage.getItem(NAV_KEY); if (raw) st = JSON.parse(raw); } catch (e) {}
+  if (!st || !st.v || st.v === 'home') return false;
+  if (st.v === 'sheet' || st.v === 'cam' || st.v === 'docChoice') {
+    const c = cases.find(x => x.id === st.caseId);
+    if (!c) return false;
+    openCase(c.id);
+    setTimeout(() => { try { window.scrollTo(0, st.y || 0); } catch (e) {} }, 150);
+    return true;
+  }
+  if (st.v === 'settings') { navPush(); showView('#settings'); return true; }
+  if (st.v === 'reminders') { navPush(); renderReminders(); return true; }
+  if (st.v === 'dayView') { navPush(); if (st.day) dayPick = st.day; showView('#dayView'); paintDaySeg(); paintDayList(); return true; }
+  return false;
+}
+window.addEventListener('scroll', () => { clearTimeout(navSaveT); navSaveT = setTimeout(saveNav, 300); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNav(); });
+window.addEventListener('pagehide', () => { saveNav(); });
 function showView(id) {
   ['#home', '#sheet', '#reminders', '#settings', '#dayView'].forEach(sel => { const el = $(sel); if (el) el.hidden = (sel !== id); });
   window.scrollTo(0, 0);
+  saveNav();
 }
 $('#openToday').addEventListener('click', () => { navPush(); showView('#dayView'); paintDaySeg(); paintDayList(); });
 $('#backDay').addEventListener('click', () => { navBack(); });
@@ -2006,6 +2036,7 @@ function applyFs(v) {
   cases.forEach(c => { if (syncCaseReminders(c)) { try { Store.put(c); } catch (e) {} } });
   try { history.replaceState({ lc: 0 }, ''); } catch (e) {}
   renderHome();
+  try { restoreNav(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
   backupState();
