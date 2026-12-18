@@ -1,0 +1,17 @@
+{
+  "name": "ملفات القضايا",
+  "short_name": "القضايا",
+  "description": "ملفات قضايا المكتب: بيانات الدعوى، الجلسات، المستندات والتذكيرات — على الموبايل ومن غير نت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#E3127E",
+  "icons": [
+    { "src": "./icon192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
