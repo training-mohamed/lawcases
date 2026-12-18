@@ -918,11 +918,13 @@ async function mainBackup() {
 function backupLabels() {
   const acct = driveAccount || driveRemembered();
   const label = acct ? 'نسخة احتياطية على درايف' : 'نسخة احتياطية على تليفونك';
-  ['#backupBtn', '#setBackupBtn'].forEach(sel => { const el = $(sel); if (el) el.textContent = t(label); });
+  const lbl = (typeof t === 'function') ? t(label) : label;
+  ['#backupBtn', '#setBackupBtn'].forEach(sel => { const el = $(sel); if (el) el.textContent = lbl; });
   const hint = $('#backupHint');
+  const F = (typeof frag === 'function') ? frag : (x => x);
   if (hint) hint.innerHTML = acct
-    ? frag('النسخة هتروح على درايف الحساب: ') + '<b>' + esc(acct.email) + '</b> ' + frag('في فولدر «القضايا».') + '<br>' + frag('لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».')
-    : frag('مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.') + '<br>' + frag('سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.');
+    ? F('النسخة هتروح على درايف الحساب: ') + '<b>' + esc(acct.email) + '</b> ' + F('في فولدر «القضايا».') + '<br>' + F('لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».')
+    : F('مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.') + '<br>' + F('سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.');
 }
 
 $('#backupBtn').addEventListener('click', mainBackup);
@@ -1221,7 +1223,7 @@ async function driveRestoreFrom(id, name) {
   $$('.driveBackupBtn').forEach(el => el.addEventListener('click', driveBackupNow));
   $$('.driveRestoreBtn').forEach(el => el.addEventListener('click', driveOpenList));
   $('#driveListClose').addEventListener('click', () => { $('#driveList').hidden = true; });
-  driveRender();
+  setTimeout(() => { try { driveRender(); } catch (e) {} }, 0);
 })();
 
 
