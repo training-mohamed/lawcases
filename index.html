@@ -171,6 +171,14 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
 #camShutter span{width:56px; height:56px; border-radius:50%; background:#fff; display:block}
 #camShutter:active span{transform:scale(.94)}
 .cammsg{position:absolute; inset:0; display:grid; place-items:center; padding:24px; color:#fff; font-size:14px; line-height:1.9; text-align:center; background:rgba(0,0,0,.78)}
+/* ---- documents ---- */
+.frow{display:flex; align-items:center; gap:8px; border:1px solid #e6dde2; border-right:4px solid var(--pink); border-radius:12px; background:#fff; padding:9px 11px; margin-bottom:8px}
+.frow .fi{flex:0 0 auto; width:30px; height:30px; border-radius:8px; background:var(--pink-wash); display:grid; place-items:center; font-size:11px; font-weight:700; color:var(--pink-d)}
+.frow .fm{flex:1; min-width:0}
+.frow .fn{font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.frow .fs{font-size:11px; color:var(--ink-2); margin-top:2px}
+.frow .fo{border:1px solid #e0d3da; background:#fff; border-radius:8px; padding:7px 9px; font-size:12px; cursor:pointer}
+.frow .fx{border:0; background:transparent; color:#a8004f; font-size:17px; padding:4px; cursor:pointer}
 </style>
 </head>
 <body>
@@ -249,6 +257,11 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <div class="docs" id="docs"></div>
     <button class="add" id="addDoc" style="margin-top:8px">+ إضافة صورة</button>
     <input id="docInput" type="file" accept="image/*" multiple hidden>
+    <div class="secttl">المستندات</div>
+    <div id="fileList"></div>
+    <button class="add" id="addFile" style="margin-top:8px">+ إضافة مستند</button>
+    <input id="fileInput" type="file" hidden>
+
     <div class="secttl">التذكيرات</div>
     <div id="remList"></div>
     <button class="add" id="addRem">+ إضافة تذكير</button>
@@ -421,7 +434,7 @@ let cases = [], currentId = null, q = '';
 function blankCase() {
   return { id: uid(), caseNumber: '', year: '', court: '', circuit: '', poaNumber: '', poaDate: '',
     filingDate: '', client: '', clientAddress: '', plaintiff: '', defendant: '', defendantAddress: '',
-    subject: '', sessions: [], docs: [], reminders: [], createdAt: Date.now(), updatedAt: Date.now() };
+    subject: '', sessions: [], docs: [], files: [], reminders: [], createdAt: Date.now(), updatedAt: Date.now() };
 }
 const cur = () => cases.find(c => c.id === currentId) || null;
 
@@ -549,7 +562,7 @@ function openCase(id) {
   const c = cur(); if (!c) return;
   $('#home').hidden = true; $('#reminders').hidden = true; $('#sheet').hidden = false;
   $$('#sheet [data-k]').forEach(inp => { inp.value = c[inp.dataset.k] || ''; autoGrow(inp); });
-  renderSessions(); renderDocs(); renderCaseRems(); decorateDates($('#sheet'));
+  renderSessions(); renderDocs(); renderFiles(); renderCaseRems(); decorateDates($('#sheet'));
   window.scrollTo(0, 0);
 }
 function autoGrow(t) { if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = Math.max(30, t.scrollHeight) + 'px'; } }
@@ -603,6 +616,82 @@ function renderDocs() {
     box.appendChild(d);
   });
 }
+
+function fileSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return bytes + ' بايت';
+  if (bytes < 1048576) return Math.round(bytes / 1024) + ' ك.ب';
+  return (bytes / 1048576).toFixed(1) + ' ميجا';
+}
+function fileExt(name, type) {
+  const m = String(name || '').match(/\.([a-z0-9]{1,5})$/i);
+  if (m) return m[1].toUpperCase();
+  const t = String(type || '').split('/')[1];
+  return (t || 'ملف').slice(0, 5).toUpperCase();
+}
+function renderFiles() {
+  const c = cur(); if (!c) return;
+  const box = $('#fileList'); if (!box) return;
+  box.innerHTML = '';
+  if (!(c.files || []).length) { box.innerHTML = '<div class="mini">مفيش مستندات على الملف ده.</div>'; return; }
+  c.files.forEach(f => {
+    const row = document.createElement('div'); row.className = 'frow';
+    row.innerHTML = '<div class="fi">' + esc(fileExt(f.name, f.type)) + '</div>' +
+      '<div class="fm"><div class="fn">' + esc(f.name) + '</div><div class="fs">' + esc(fileExt(f.name, f.type)) + ' · ' + esc(fileSize(f.size)) + '</div></div>' +
+      '<button class="fo">فتح</button><button class="fx" aria-label="حذف">×</button>';
+    row.querySelector('.fo').addEventListener('click', () => openFile(f));
+    row.querySelector('.fx').addEventListener('click', () => {
+      if (!confirm('تحذف المستند «' + f.name + '»؟')) return;
+      c.files = c.files.filter(x => x.id !== f.id);
+      saveNow(); renderFiles(); spaceWarning();
+    });
+    box.appendChild(row);
+  });
+}
+function openFile(f) {
+  try {
+    const parts = String(f.data || '').split(',');
+    const mime = (parts[0].match(/:(.*?);/) || [])[1] || f.type || 'application/octet-stream';
+    const bin = atob(parts[1] || '');
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([arr], { type: mime }));
+    const w = window.open(url, '_blank');
+    if (!w) {
+      const a = document.createElement('a'); a.href = url; a.download = f.name || 'مستند';
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { alert('مقدرتش أفتح المستند ده.'); }
+}
+function readFileAsDataURL(file) {
+  return new Promise(res => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => res(null);
+    r.readAsDataURL(file);
+  });
+}
+$('#addFile').addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', async e => {
+  const c = cur(); if (!c) return;
+  const files = [...(e.target.files || [])];
+  e.target.value = '';
+  if (!files.length) return;
+  c.files = c.files || [];
+  for (const f of files) {
+    const mb = f.size / 1048576;
+    if (mb > 20) { alert('الملف «' + f.name + '» كبير أوي (' + mb.toFixed(1) + ' ميجا). الحد الأقصى للمستند الواحد 20 ميجا، عشان التطبيق يفضل شغال على تليفونك.'); continue; }
+    if (mb > 4) {
+      const ok = confirm('الملف «' + f.name + '» حجمه ' + mb.toFixed(1) + ' ميجا. المستندات الكبيرة بتاخد مساحة من التخزين على تليفونك وبتخلي النسخة الاحتياطية أكبر. تحب تضيفه؟');
+      if (!ok) continue;
+    }
+    const data = await readFileAsDataURL(f);
+    if (!data) { alert('مقدرتش أقرأ الملف «' + f.name + '». جرب تاني.'); continue; }
+    c.files.push({ id: uid(), name: f.name || 'مستند', type: f.type || '', size: f.size || 0, data: data, at: Date.now() });
+  }
+  saveNow(); renderFiles(); spaceWarning();
+});
 
 function renderCaseRems() {
   const c = cur(); if (!c) return;
@@ -1049,7 +1138,7 @@ async function applyRestore(incoming) {
   cases = [];
   for (const c of incoming) {
     if (!c || !c.id) continue;
-    c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || [];
+    c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; c.files = c.files || [];
     cases.push(c); await Store.put(c);
   }
   $('#sheet').hidden = true; $('#home').hidden = false;
@@ -1347,7 +1436,19 @@ const EN = {
   'موضوع الدعوى': 'Subject',
   'الجلسات': 'Sessions',
   '+ إضافة جلسة': '+ Add session',
-  'صور المستندات': 'Documents',
+  'صور المستندات': 'Document photos',
+  'المستندات': 'Documents',
+  '+ إضافة مستند': '+ Add document',
+  'مفيش مستندات على الملف ده.': 'No documents on this file.',
+  'فتح': 'Open',
+  'حذف': 'Delete',
+  'تحذف المستند «': 'Delete the document «',
+  'مقدرتش أفتح المستند ده.': 'Could not open that document.',
+  'مقدرتش أقرأ الملف «': 'Could not read the file «',
+  '». جرب تاني.': '». Try again.',
+  ' بايت': ' bytes',
+  ' ك.ب': ' KB',
+  ' ميجا': ' MB',
   '+ إضافة صورة': '+ Add photo',
   'التذكيرات': 'Reminders',
   '+ إضافة تذكير': '+ Add reminder',
@@ -1623,7 +1724,7 @@ function applyFs(v) {
 /* ---------- start ---------- */
 (async function init() {
   try { cases = await Store.all(); } catch (e) { cases = []; }
-  cases.forEach(c => { c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; });
+  cases.forEach(c => { c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; c.files = c.files || []; });
   renderHome();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
