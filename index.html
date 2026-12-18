@@ -227,11 +227,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <button class="x" id="clearQ" hidden aria-label="مسح">×</button>
   </div>
 
-  <div class="quick">
-    <button class="qbtn" id="openToday">جلسات اليوم <span class="qn" id="todayCount" hidden>0</span></button>
-    <button class="qbtn" id="openWeek">جلسات الأسبوع <span class="qn" id="weekCount" hidden>0</span></button>
-  </div>
-
   <div class="due" id="backupNudge" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
   <div class="due" id="spaceWarn" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
   <div class="due" id="dueBanner" hidden></div>
@@ -272,6 +267,8 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
       <div class="ln"><label>مكان انعقاد الجلسة</label><input data-k="venue"></div>
       <div class="ln"><label>الدور</label><input data-k="floor"></div>
       <div class="ln"><label>القاعة</label><input data-k="hall"></div>
+      <div class="ln"><label>جلسات يوم</label><input data-k="sessionDay"></div>
+      <div class="ln"><label>جلسات الأسبوع</label><input data-k="sessionWeek"></div>
     </div>
     <div class="secttl">الجلسات</div>
     <div id="sessList"></div>
@@ -318,18 +315,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.</div>
   <div class="mini" id="spaceInfo" style="margin-top:10px"></div>
   <input id="restoreInput" type="file" accept="application/json,.json" hidden>
-</section>
-
-<section id="dayView" class="view" hidden>
-  <div class="sheetbar"><button class="back" id="backDay">› كل الملفات</button></div>
-  <div class="secttl" id="dayTitle" style="margin-top:4px">جلسات اليوم</div>
-  <div id="dayList"></div>
-</section>
-
-<section id="weekView" class="view" hidden>
-  <div class="sheetbar"><button class="back" id="backWeek">› كل الملفات</button></div>
-  <div class="secttl" id="weekTitle" style="margin-top:4px">جلسات الأسبوع</div>
-  <div id="weekList"></div>
 </section>
 
 <section id="settings" class="view" hidden>
@@ -470,6 +455,7 @@ function blankCase() {
   return { id: uid(), caseNumber: '', year: '', court: '', circuit: '', poaNumber: '', poaDate: '',
     filingDate: '', client: '', clientAddress: '', plaintiff: '', defendant: '', defendantAddress: '',
     plaintiffAddress: '', plaintiffPhone: '', defendantPhone: '', venue: '', floor: '', hall: '',
+    sessionDay: '', sessionWeek: '',
     subject: '', sessions: [], docs: [], files: [], reminders: [], createdAt: Date.now(), updatedAt: Date.now() };
 }
 const cur = () => cases.find(c => c.id === currentId) || null;
@@ -554,7 +540,7 @@ function renderHome() {
   const needle = norm(q);
   let list = cases.slice();
   if (needle) {
-    list = list.filter(c => [c.caseNumber, c.year, c.client, c.clientAddress, c.plaintiff, c.plaintiffAddress, c.plaintiffPhone, c.defendant, c.defendantAddress, c.defendantPhone, c.court, c.venue, c.floor, c.hall, c.subject, c.caseNumber + '/' + c.year]
+    list = list.filter(c => [c.caseNumber, c.year, c.client, c.clientAddress, c.plaintiff, c.plaintiffAddress, c.plaintiffPhone, c.defendant, c.defendantAddress, c.defendantPhone, c.court, c.venue, c.floor, c.hall, c.sessionDay, c.sessionWeek, c.subject, c.caseNumber + '/' + c.year]
       .some(v => norm(v).includes(needle)));
   }
   list.sort((a, b) => {
@@ -580,9 +566,6 @@ function renderHome() {
   $('#empty').hidden = !((total === 0) || (needle && !list.length));
 
   backupState();
-  const tc = $('#todayCount'), wc = $('#weekCount');
-  if (tc) { const n = sessionsOnDay(todayISO()).length; tc.textContent = n; tc.hidden = !n; }
-  if (wc) { const n = sessionsInWeek().length; wc.textContent = n; wc.hidden = !n; }
   const due = allReminders().filter(x => isDue(x.r));
   const badge = $('#bellBadge');
   badge.hidden = due.length === 0; badge.textContent = due.length;
@@ -732,57 +715,6 @@ $('#fileInput').addEventListener('change', async e => {
   }
   saveNow(); renderFiles(); spaceWarning();
 });
-
-function isoAddDays(n) {
-  const d = new Date(); d.setDate(d.getDate() + n);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-function allSessions() {
-  const out = [];
-  cases.forEach(c => (c.sessions || []).forEach(s => { if (s && s.date) out.push({ c: c, s: s }); }));
-  out.sort((a, b) => (a.s.date < b.s.date ? -1 : a.s.date > b.s.date ? 1 : 0));
-  return out;
-}
-function sessionsOnDay(day) { return allSessions().filter(x => x.s.date === day); }
-function sessionsInWeek() { const from = todayISO(), to = isoAddDays(6); return allSessions().filter(x => x.s.date >= from && x.s.date <= to); }
-function placeLine(c) {
-  return [c.court, c.venue, c.floor ? 'الدور ' + c.floor : '', c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' · ');
-}
-function renderSessionList(boxSel, list, emptyText) {
-  const box = $(boxSel); if (!box) return;
-  box.innerHTML = '';
-  if (!list.length) { box.innerHTML = '<div class="mini" style="padding:18px 0">' + esc(emptyText) + '</div>'; return; }
-  list.forEach(x => {
-    const c = x.c, s = x.s;
-    const row = document.createElement('div'); row.className = 'srow';
-    const parts = [c.plaintiff, c.defendant].filter(Boolean).join(' ضد ');
-    const day = String(s.date || '').split('-');
-    row.innerHTML = '<div class="sd"><div class="d1">' + esc(day[2] || '') + '/' + esc(day[1] || '') + '</div><div class="d2">' + esc(fmtD(s.date)) + '</div></div>' +
-      '<div class="sm"><div class="s1">' + esc(caseLabel(c)) + (parts ? ' — ' + esc(parts) : '') + '</div>' +
-      '<div class="s2">' + esc(placeLine(c) || 'من غير مكان') + '</div>' +
-      (s.done || s.notes ? '<div class="s3">' + esc((s.done || s.notes).slice(0, 60)) + '</div>' : '') + '</div>';
-    row.addEventListener('click', () => openCase(c.id));
-    box.appendChild(row);
-  });
-}
-function openDayView() {
-  $('#home').hidden = true; $('#sheet').hidden = true; $('#reminders').hidden = true; $('#settings').hidden = true;
-  $('#dayView').hidden = false;
-  $('#dayTitle').textContent = 'جلسات اليوم — ' + fmtD(todayISO());
-  renderSessionList('#dayList', sessionsOnDay(todayISO()), 'مفيش جلسات النهاردة.');
-  window.scrollTo(0, 0);
-}
-function openWeekView() {
-  $('#home').hidden = true; $('#sheet').hidden = true; $('#reminders').hidden = true; $('#settings').hidden = true;
-  $('#weekView').hidden = false;
-  $('#weekTitle').textContent = 'جلسات الأسبوع — من ' + fmtD(todayISO()) + ' لـ ' + fmtD(isoAddDays(6));
-  renderSessionList('#weekList', sessionsInWeek(), 'مفيش جلسات في الأسبوع الجاي.');
-  window.scrollTo(0, 0);
-}
-$('#openToday').addEventListener('click', openDayView);
-$('#openWeek').addEventListener('click', openWeekView);
-$('#backDay').addEventListener('click', () => { $('#dayView').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0); });
-$('#backWeek').addEventListener('click', () => { $('#weekView').hidden = true; $('#home').hidden = false; renderHome(); window.scrollTo(0, 0); });
 
 function renderCaseRems() {
   const c = cur(); if (!c) return;
@@ -1095,6 +1027,8 @@ function caseInfo(c) {
   if (c.venue) bits.push('مكان الانعقاد: ' + c.venue);
   if (c.floor) bits.push('الدور: ' + c.floor);
   if (c.hall) bits.push('القاعة: ' + c.hall);
+  if (c.sessionDay) bits.push('جلسات يوم: ' + c.sessionDay);
+  if (c.sessionWeek) bits.push('جلسات الأسبوع: ' + c.sessionWeek);
   return bits.join(' — ');
 }
 function reminderEvent(c, r) {
@@ -1540,11 +1474,8 @@ const EN = {
   'مكان انعقاد الجلسة': 'Session venue',
   'الدور': 'Floor',
   'القاعة': 'Hall',
-  'جلسات اليوم': 'Today\'s sessions',
-  'جلسات الأسبوع': 'This week\'s sessions',
-  'مفيش جلسات النهاردة.': 'No sessions today.',
-  'مفيش جلسات في الأسبوع الجاي.': 'No sessions in the coming week.',
-  'من غير مكان': 'No venue set',
+  'جلسات يوم': 'Sessions day',
+  'جلسات الأسبوع': 'Sessions week',
   'مكان الانعقاد': 'Venue',
   'الجلسات': 'Sessions',
   '+ إضافة جلسة': '+ Add session',
