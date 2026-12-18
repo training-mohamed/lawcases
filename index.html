@@ -124,6 +124,16 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
+.dpick{position:fixed; z-index:300; background:#fff; border:1px solid #e6dbe2; border-radius:14px; box-shadow:0 10px 34px rgba(0,0,0,.20); padding:10px; width:268px; direction:rtl}
+.dph{display:flex; align-items:center; justify-content:space-between; margin-bottom:6px}
+.dpt{font-weight:700; font-size:13px; color:#B00A60}
+.dpn{border:0; background:#f7eef3; border-radius:8px; width:30px; height:28px; font-size:16px; color:#B00A60; cursor:pointer}
+.dpg{display:grid; grid-template-columns:repeat(7,1fr); gap:2px}
+.dpw{font-size:10px; color:#8a8a8a; text-align:center; padding:2px 0}
+.dpd{border:0; background:transparent; border-radius:8px; height:30px; font-size:12.5px; color:#151515; cursor:pointer}
+.dpd.sel{background:#B00A60; color:#fff}
+.dpf{display:flex; justify-content:space-between; margin-top:8px; gap:8px}
+.dpf button{border:1px solid #e0d3da; background:#fff; border-radius:8px; padding:6px 10px; font-size:12px; color:#151515; cursor:pointer}
 .cal{border:0; background:transparent; padding:3px; display:grid; place-items:center; cursor:pointer; flex:0 0 auto}
 .cal:active{opacity:.6}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
@@ -487,7 +497,7 @@ function decorateDates(root) {
     lab.addEventListener('blur', commit);
     lab.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); lab.blur(); } });
     ico.style.pointerEvents = 'auto'; ico.style.cursor = 'pointer';
-    ico.addEventListener('click', () => { try { inp.showPicker(); } catch (e) { try { inp.click(); } catch (e2) {} } });
+    ico.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); dpOpen(inp, ico); });
     sync();
   });
 }
@@ -909,6 +919,7 @@ function navTop() {
   return '';
 }
 function navClose() {
+  if (dpEl) { dpClose(); return true; }
   const top = navTop();
   if (!top) return false;
   if (top === 'cam') { camStop(); if (camFromSheet) { camFromSheet = false; $('#docChoice').hidden = false; } return true; }
@@ -1358,6 +1369,77 @@ function sessionEvent(c, s) {
 }
 const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B00A60" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 13v4M10 15h4"/></svg>';
 
+/* ---------- in-app date picker (dd/mm/yyyy, never the phone's) ---------- */
+let dpEl = null;
+function dpClose() { if (dpEl) { try { dpEl.remove(); } catch (e) {} dpEl = null; } }
+function dpOpen(inp, anchor) {
+  dpClose();
+  const p0 = String(inp.value || '').split('-');
+  const now = new Date();
+  let y = p0.length === 3 ? Number(p0[0]) : now.getFullYear();
+  let m = p0.length === 3 ? Number(p0[1]) : now.getMonth() + 1;
+  const sel = p0.length === 3 ? Number(p0[2]) : 0;
+  const el = document.createElement('div');
+  el.className = 'dpick';
+  document.body.appendChild(el);
+  dpEl = el;
+  const MN = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const WD = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
+  function draw() {
+    const first = new Date(y, m - 1, 1);
+    const off = (first.getDay() + 1) % 7;
+    const days = new Date(y, m, 0).getDate();
+    let h = '<div class="dph"><button type="button" class="dpn" data-nav="1">‹</button><div class="dpt">' + MN[m - 1] + ' ' + y + '</div><button type="button" class="dpn" data-nav="-1">›</button></div><div class="dpg">';
+    for (const w of WD) h += '<div class="dpw">' + w + '</div>';
+    for (let i = 0; i < off; i++) h += '<div></div>';
+    for (let d = 1; d <= days; d++) {
+      const on = (sel && p0[0] === String(y) && Number(p0[1]) === m && sel === d) ? ' sel' : '';
+      h += '<button type="button" class="dpd' + on + '" data-d="' + d + '">' + d + '</button>';
+    }
+    h += '</div><div class="dpf"><button type="button" class="dpclear" data-clear="1">مسح</button><button type="button" class="dpclose" data-close="1">إغلاق</button></div>';
+    el.innerHTML = h;
+    el.querySelectorAll('[data-nav]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        m += Number(b.dataset.nav);
+        if (m < 1) { m = 12; y--; }
+        if (m > 12) { m = 1; y++; }
+        draw();
+      });
+    });
+    el.querySelectorAll('[data-d]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const d = Number(b.dataset.d);
+        inp.value = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        if (inp._sync) inp._sync();
+        dpClose();
+      });
+    });
+    el.querySelector('[data-clear]').addEventListener('click', function () {
+      inp.value = '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      if (inp._sync) inp._sync();
+      dpClose();
+    });
+    el.querySelector('[data-close]').addEventListener('click', dpClose);
+  }
+  draw();
+  const r = anchor.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let left = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w));
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+}
+document.addEventListener('click', function (e) {
+  if (!dpEl) return;
+  if (dpEl.contains(e.target)) return;
+  if (e.target && e.target.closest && e.target.closest('.dti')) return;
+  dpClose();
+});
 /* ---------- case PDF (share / save) ---------- */
 function pdfSafeName(c) {
   const bits = [];
@@ -1554,8 +1636,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v51';
-const APP_VERSION = 51;
+const BUILD = 'lawcases-v52';
+const APP_VERSION = 52;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
