@@ -918,11 +918,11 @@ async function mainBackup() {
 function backupLabels() {
   const acct = driveAccount || driveRemembered();
   const label = acct ? 'نسخة احتياطية على درايف' : 'نسخة احتياطية على تليفونك';
-  ['#backupBtn', '#setBackupBtn'].forEach(sel => { const el = $(sel); if (el) el.textContent = label; });
+  ['#backupBtn', '#setBackupBtn'].forEach(sel => { const el = $(sel); if (el) el.textContent = t(label); });
   const hint = $('#backupHint');
   if (hint) hint.innerHTML = acct
-    ? 'النسخة هتروح على درايف الحساب: <b>' + esc(acct.email) + '</b> في فولدر «القضايا».<br>لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».'
-    : 'مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.<br>سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.';
+    ? frag('النسخة هتروح على درايف الحساب: ') + '<b>' + esc(acct.email) + '</b> ' + frag('في فولدر «القضايا».') + '<br>' + frag('لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».')
+    : frag('مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.') + '<br>' + frag('سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.');
 }
 
 $('#backupBtn').addEventListener('click', mainBackup);
@@ -1404,6 +1404,8 @@ const FR = [
   ['لو عايز ملف على تليفونك بدل كده، دوس «حفظ نسخة كملف على تليفونك».', 'If you would rather have a file on your phone, tap "Save a backup file to your phone".'],
   ['مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.', 'Not signed in to Google, so the backup saves as a file on your phone.'],
   ['سجّل دخول جوجل من الإعدادات أو من هنا وهتروح على درايف.', 'Sign in with Google from Settings or here and it will go to Drive instead.'],
+  ['في فولدر «القضايا».', 'in the «القضايا» folder.'],
+  ['مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.', 'Not signed in to Google, so the backup saves as a file on your phone.'],
   ['مستحق', 'Due']
 ];
 function frag(s) {
@@ -1511,6 +1513,7 @@ function applyFs(v) {
   backupState();
   driveRender();
   checkNotifications(false);
+  if (typeof applyLang === 'function') applyLang(LANG);
   setInterval(() => checkNotifications(false), 60000);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(e => console.warn('sw', e));
