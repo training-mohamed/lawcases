@@ -1091,9 +1091,8 @@ function camFail(text) {
   setTimeout(() => { navBack(); $('#docInput').click(); }, 1400);
 }
 async function camOpen() {
-  const fromSheet = $('#docChoice') && !$('#docChoice').hidden;
-  camFromSheet = !!fromSheet;
-  if (!fromSheet) navPush();
+  camFromSheet = !!($('#docChoice') && !$('#docChoice').hidden);
+  navPush();
   $('#docChoice').hidden = true;
   const view = $('#camView'), v = $('#camVideo'), msg = $('#camMsg');
   if (msg) { msg.hidden = true; msg.textContent = ''; }
