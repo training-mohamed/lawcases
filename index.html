@@ -238,6 +238,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <div class="docs" id="docs"></div>
     <button class="add" id="addDoc" style="margin-top:8px">+ إضافة صورة</button>
     <input id="docInput" type="file" accept="image/*" multiple hidden>
+    <input id="docCam" type="file" accept="image/*" capture="environment" hidden>
     <div class="secttl">التذكيرات</div>
     <div id="remList"></div>
     <button class="add" id="addRem">+ إضافة تذكير</button>
@@ -309,6 +310,16 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك.</div>
   <div class="mini" id="diag" style="margin-top:10px"></div>
 </section>
+
+<div class="drv" id="docChoice" hidden>
+  <div class="drvbox">
+    <div class="drvttl">إضافة صورة للمستندات</div>
+    <div class="drvsub">صوّر الورقة بالكاميرا دلوقتي، أو اختار صورة موجودة على تليفونك.</div>
+    <button class="add" id="docCamBtn">تصوير بالكاميرا</button>
+    <button class="add" id="docGalBtn" style="margin-top:8px">اختيار من الجهاز</button>
+    <div class="btns"><button id="docChoiceClose">إلغاء</button></div>
+  </div>
+</div>
 
 <div class="drv" id="driveList" hidden>
   <div class="drvbox">
@@ -693,11 +704,15 @@ $('#addSess').addEventListener('click', () => {
   const nodes = $('#sessList').querySelectorAll('textarea'); if (nodes.length) nodes[nodes.length - 1].focus();
 });
 
-$('#addDoc').addEventListener('click', () => $('#docInput').click());
-$('#docInput').addEventListener('change', async e => {
+$('#addDoc').addEventListener('click', () => { $('#docChoice').hidden = false; });
+$('#docChoiceClose').addEventListener('click', () => { $('#docChoice').hidden = true; });
+$('#docCamBtn').addEventListener('click', () => { $('#docChoice').hidden = true; $('#docCam').click(); });
+$('#docGalBtn').addEventListener('click', () => { $('#docChoice').hidden = true; $('#docInput').click(); });
+$('#docCam').addEventListener('change', e => { const files = [...(e.target.files || [])]; e.target.value = ''; handleDocFiles(files); });
+$('#docInput').addEventListener('change', e => { const files = [...(e.target.files || [])]; e.target.value = ''; handleDocFiles(files); });
+
+async function handleDocFiles(files) {
   const c = cur(); if (!c) return;
-  const files = [...(e.target.files || [])];
-  e.target.value = '';
   if (!files.length) return;
   c.docs = c.docs || [];
   let failed = 0;
@@ -708,7 +723,7 @@ $('#docInput').addEventListener('change', async e => {
   }
   saveNow(); renderDocs(); spaceWarning();
   if (failed) alert('فيه ' + failed + ' صورة مش اتقرأت. جرب تصورها تاني أو خليها JPG.');
-});
+}
 
 function shrink(file, max = 1700, quality = 0.8) {
   return new Promise(res => {
@@ -1288,6 +1303,11 @@ const EN = {
   'اختار النسخة اللي عايز ترجعها. الاسترجاع بيبدّل كل الملفات اللي على التطبيق دلوقتي باللي في النسخة.':
     'Pick the backup you want to go back to. Restoring replaces every file currently in the app with the ones in that backup.',
   'إغلاق': 'Close',
+  'إضافة صورة للمستندات': 'Add a document photo',
+  'صوّر الورقة بالكاميرا دلوقتي، أو اختار صورة موجودة على تليفونك.': 'Take the photo with the camera now, or pick an existing photo from your phone.',
+  'تصوير بالكاميرا': 'Take a photo with the camera',
+  'اختيار من الجهاز': 'Choose from this device',
+  'إلغاء': 'Cancel',
   'استرجاع من ملف على تليفونك': 'Restore from a file on your phone',
   'أضف كل التذكيرات للتقويم': 'Add all reminders to calendar',
   'حذف الصورة': 'Delete photo',
