@@ -265,10 +265,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="secttl" style="margin-top:18px">النسخ على درايف</div>
   <div class="mini driveWho" id="driveWho" style="margin-bottom:8px">لسه مش متصل بحساب جوجل.</div>
   <button class="add driveSignIn" id="driveSignIn">تسجيل الدخول بجوجل</button>
-  <div class="btns driveBtns" id="driveBtns" hidden>
-    <button class="driveBackupBtn" id="driveBackupBtn">نسخة احتياطية على درايف</button>
-    <button class="driveRestoreBtn" id="driveRestoreBtn">استرجاع من درايف</button>
-  </div>
   <button class="add driveSwitchBtn" id="driveSwitchBtn" hidden style="margin-top:8px">تغيير الحساب</button>
   <div class="mini driveInfo" id="driveInfo" style="margin-top:10px"></div>
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.</div>
@@ -306,10 +302,6 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="secttl" style="margin-top:18px">النسخ على درايف</div>
   <div class="mini driveWho" style="margin-bottom:8px">لسه مش متصل بحساب جوجل.</div>
   <button class="add driveSignIn">تسجيل الدخول بجوجل</button>
-  <div class="btns driveBtns" hidden>
-    <button class="driveBackupBtn">نسخة احتياطية على درايف</button>
-    <button class="driveRestoreBtn">استرجاع من درايف</button>
-  </div>
   <button class="add driveSwitchBtn" hidden style="margin-top:8px">تغيير الحساب</button>
   <div class="mini driveInfo" style="margin-top:10px"></div>
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك.</div>
@@ -320,7 +312,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <div class="drvttl" id="driveListTitle">النسخ على درايف</div>
     <div class="drvsub">اختار النسخة اللي عايز ترجعها. الاسترجاع بيبدّل كل الملفات اللي على التطبيق دلوقتي باللي في النسخة.</div>
     <div id="driveFiles"></div>
-    <div class="btns"><button id="driveListClose">إغلاق</button></div>
+    <div class="btns"><button id="driveListLocal">استرجاع من ملف على تليفونك</button><button id="driveListClose">إغلاق</button></div>
   </div>
 </div>
 
@@ -930,7 +922,11 @@ function backupLabels() {
 $('#backupBtn').addEventListener('click', mainBackup);
 $('#backupFileBtn').addEventListener('click', localBackup);
 $('#setBackupFileBtn').addEventListener('click', localBackup);
-$('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
+$('#restoreBtn').addEventListener('click', () => {
+  const acct = driveAccount || driveRemembered();
+  if (acct && navigator.onLine) { driveOpenList(); return; }
+  $('#restoreInput').click();
+});
 $('#restoreInput').addEventListener('change', async e => {
   const f = (e.target.files || [])[0]; e.target.value = '';
   if (!f) return;
@@ -990,7 +986,6 @@ function driveRender() {
   $$('.driveWho').forEach(el => { el.innerHTML = whoHtml; });
   $$('.driveInfo').forEach(el => { el.innerHTML = infoHtml; });
   $$('.driveSignIn').forEach(el => { el.hidden = !!acct; });
-  $$('.driveBtns').forEach(el => { el.hidden = !acct; });
   $$('.driveSwitchBtn').forEach(el => { el.hidden = !acct; });
   if (typeof backupLabels === 'function') backupLabels();
 }
@@ -1223,6 +1218,7 @@ async function driveRestoreFrom(id, name) {
   $$('.driveBackupBtn').forEach(el => el.addEventListener('click', driveBackupNow));
   $$('.driveRestoreBtn').forEach(el => el.addEventListener('click', driveOpenList));
   $('#driveListClose').addEventListener('click', () => { $('#driveList').hidden = true; });
+  $('#driveListLocal').addEventListener('click', () => { $('#driveList').hidden = true; $('#restoreInput').click(); });
   setTimeout(() => { try { driveRender(); } catch (e) {} }, 0);
 })();
 
@@ -1280,6 +1276,7 @@ const EN = {
   'اختار النسخة اللي عايز ترجعها. الاسترجاع بيبدّل كل الملفات اللي على التطبيق دلوقتي باللي في النسخة.':
     'Pick the backup you want to go back to. Restoring replaces every file currently in the app with the ones in that backup.',
   'إغلاق': 'Close',
+  'استرجاع من ملف على تليفونك': 'Restore from a file on your phone',
   'حذف الصورة': 'Delete photo',
   'اللغة': 'Language',
   'حجم الخط': 'Text size',
