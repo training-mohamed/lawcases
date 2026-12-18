@@ -413,6 +413,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const fmtD = iso => { if (!iso) return ''; const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; };
+const fmtFile = iso => { const v = fmtD(iso); return v.split('/').join('-'); };
 function decorateDates(root) {
   (root || document).querySelectorAll('input[type=date]').forEach(inp => {
     if (inp.dataset.dt) { if (inp._sync) inp._sync(); return; }
@@ -686,7 +687,7 @@ function renderSessions() {
     });
     d.querySelector('[data-act="calSess"]').addEventListener('click', () => {
       if (!s.date) { alert('اكتب تاريخ الجلسة الأول.'); return; }
-      downloadICS('جلسة-' + (c.caseNumber || 'قضية') + '-' + s.date + '.ics', [sessionEvent(c, s)]);
+      downloadICS('جلسة-' + (c.caseNumber || 'قضية') + '-' + fmtFile(s.date) + '.ics', [sessionEvent(c, s)]);
       alert('نزل ملف الجلسة. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(s.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
     });
     d.querySelector('[data-act="delSess"]').addEventListener('click', () => {
@@ -871,7 +872,7 @@ function renderActions() {
     });
     d.querySelector('[data-act="calAct"]').addEventListener('click', () => {
       if (!a.date) { alert('اكتب تاريخ الإجراء الأول.'); return; }
-      downloadICS('إجراء-' + (c.caseNumber || 'قضية') + '-' + a.date + '.ics', [actionEvent(c, a)]);
+      downloadICS('إجراء-' + (c.caseNumber || 'قضية') + '-' + fmtFile(a.date) + '.ics', [actionEvent(c, a)]);
       alert('نزل ملف الإجراء. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(a.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
     });
     d.querySelector('[data-act="delAct"]').addEventListener('click', () => {
@@ -906,7 +907,7 @@ function renderCaseRems() {
     d.querySelector('[data-act="calRem"]').addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (!r.date) { alert('اكتب تاريخ التذكير الأول.'); return; }
-      downloadICS('تذكير-' + r.date + '.ics', [reminderEvent(c, r)]);
+      downloadICS('تذكير-' + fmtFile(r.date) + '.ics', [reminderEvent(c, r)]);
       alert('نزل ملف التذكير. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(r.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
     });
     d.querySelector('[data-act="delRem"]').addEventListener('click', () => {
@@ -933,7 +934,7 @@ function renderReminders() {
     d.querySelector('[data-act="calOne"]').addEventListener('click', ev => {
       ev.stopPropagation();
       if (!r.date) { alert('التذكير من غير تاريخ.'); return; }
-      downloadICS('تذكير-' + r.date + '.ics', [r.actionId ? actionEvent(c, (c.actions || []).find(x => x.id === r.actionId) || { id: r.actionId, name: r.note, date: r.date }) : reminderEvent(c, r)]);
+      downloadICS('تذكير-' + fmtFile(r.date) + '.ics', [r.actionId ? actionEvent(c, (c.actions || []).find(x => x.id === r.actionId) || { id: r.actionId, name: r.note, date: r.date }) : reminderEvent(c, r)]);
       alert('نزل ملف التذكير. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(r.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
     });
     d.querySelector('[data-act="done"]').addEventListener('click', ev => {
@@ -1119,7 +1120,7 @@ $('#addRem').addEventListener('click', () => {
 $('#calAll').addEventListener('click', () => {
   const all = allReminders().filter(x => x.r.date);
   if (!all.length) { alert('مفيش تذكيرات بتاريخ.'); return; }
-  downloadICS('كل-التذكيرات-' + todayISO() + '.ics', all.map(x => x.a ? actionEvent(x.c, x.a) : reminderEvent(x.c, x.r)));
+  downloadICS('كل-التذكيرات-' + fmtFile(todayISO()) + '.ics', all.map(x => x.a ? actionEvent(x.c, x.a) : reminderEvent(x.c, x.r)));
   alert('نزل ملف فيه ' + all.length + ' تذكير. افتحه من التنزيلات ← «إضافة إلى التقويم» ووافق على الكل.');
 });
 $('#notifBtn').addEventListener('click', async () => {
@@ -1210,11 +1211,11 @@ function caseInfo(c) {
 }
 function reminderEvent(c, r) {
   return { uid: 'rem-' + r.id, date: r.date, summary: 'تذكير: ' + (r.note || 'ملف ' + caseLabel(c)),
-    description: caseInfo(c), location: c.court || '' };
+    description: (r.date ? 'التاريخ: ' + fmtD(r.date) + '\n' : '') + caseInfo(c), location: c.court || '' };
 }
 function actionEvent(c, a) {
   return { uid: 'act-' + a.id, date: a.date, summary: 'إجراء: ' + (a.name || 'إجراء'),
-    description: caseInfo(c), alarm: 'P1D',
+    description: (a.date ? 'التاريخ: ' + fmtD(a.date) + '\n' : '') + caseInfo(c), alarm: 'P1D',
     location: [c.venue || c.court, c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' — ') || c.court || '' };
 }
 function isoShift(iso, n) {
@@ -1227,7 +1228,7 @@ function isoShift(iso, n) {
 function sessionEvent(c, s) {
   return { uid: 'sess-' + s.id, date: s.date,
     summary: 'جلسة ' + caseLabel(c) + (c.court ? ' — ' + c.court : ''),
-    description: caseInfo(c) + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.decision ? '\nالقرار: ' + s.decision : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
+    description: (s.date ? 'التاريخ: ' + fmtD(s.date) + '\n' : '') + caseInfo(c) + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.decision ? '\nالقرار: ' + s.decision : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
     alarm: s.remId ? 'P1D' : '',
     location: [c.venue || c.court, c.floor ? 'الدور ' + c.floor : '', c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' — ') || c.court || '' };
 }
@@ -1269,7 +1270,7 @@ function backupState() {
 }
 function backupFile() {
   const payload = { app: 'lawcases', v: 1, at: new Date().toISOString(), cases };
-  return new File([JSON.stringify(payload)], 'cases-backup-' + todayISO() + '.json', { type: 'application/json' });
+  return new File([JSON.stringify(payload)], 'cases-backup-' + fmtFile(todayISO()) + '.json', { type: 'application/json' });
 }
 function downloadFile(file) {
   const a = document.createElement('a');
