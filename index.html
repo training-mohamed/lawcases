@@ -265,7 +265,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="secttl" style="margin-top:18px">النسخ على درايف</div>
   <div class="mini driveWho" id="driveWho" style="margin-bottom:8px">لسه مش متصل بحساب جوجل.</div>
   <button class="add driveSignIn" id="driveSignIn">تسجيل الدخول بجوجل</button>
-  <button class="add driveSwitchBtn" id="driveSwitchBtn" hidden style="margin-top:8px">تغيير الحساب</button>
+  <button class="add driveSwitchBtn" id="driveSwitchBtn" hidden style="margin-top:8px">تغيير حساب جوجل درايف</button>
   <div class="mini driveInfo" id="driveInfo" style="margin-top:10px"></div>
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.</div>
   <div class="mini" id="spaceInfo" style="margin-top:10px"></div>
@@ -297,13 +297,11 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <button id="setRestoreBtn">استرجاع نسخة</button>
   </div>
   <button class="add" id="setBackupFileBtn" style="margin-top:8px">حفظ نسخة كملف على تليفونك</button>
-  <div class="mini" id="setBackupInfo" style="margin-top:10px"></div>
-
-  <div class="secttl" style="margin-top:18px">النسخ على درايف</div>
-  <div class="mini driveWho" style="margin-bottom:8px">لسه مش متصل بحساب جوجل.</div>
-  <button class="add driveSignIn">تسجيل الدخول بجوجل</button>
-  <button class="add driveSwitchBtn" hidden style="margin-top:8px">تغيير الحساب</button>
+  <div class="mini driveWho" style="margin-top:12px">لسه مش متصل بحساب جوجل.</div>
+  <button class="add driveSignIn" style="margin-top:8px">تسجيل الدخول بجوجل</button>
+  <button class="add driveSwitchBtn" hidden style="margin-top:8px">تغيير حساب جوجل درايف</button>
   <div class="mini driveInfo" style="margin-top:10px"></div>
+  <div class="mini" id="setBackupInfo" style="margin-top:10px"></div>
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك.</div>
 </section>
 
@@ -1269,6 +1267,7 @@ const EN = {
   'حفظ نسخة كملف على تليفونك': 'Save a backup file to your phone',
   'استرجاع من درايف': 'Restore from Drive',
   'تغيير الحساب': 'Change account',
+  'تغيير حساب جوجل درايف': 'Change Google Drive account',
   'النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك، ومفيش أي سيرفر بيعدي عليه الملفات.':
     'The backup goes to your own Google account, in a folder called «القضايا». The app never sees any other file in your Drive, and no server ever touches your files.',
   'النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك.':
