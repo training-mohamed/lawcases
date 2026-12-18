@@ -1410,10 +1410,11 @@ const FR = [
   ['مش متصل بجوجل، فالنسخة بتنزل كملف على تليفونك.', 'Not signed in to Google, so the backup saves as a file on your phone.'],
   ['مستحق', 'Due']
 ];
+const FR_SORTED = FR.slice().sort((a, b) => b[0].length - a[0].length);
 function frag(s) {
   if (LANG !== 'en' || !s) return s;
   let out = String(s);
-  for (const [ar, en] of FR) if (out.indexOf(ar) !== -1) out = out.split(ar).join(en);
+  for (const [ar, en] of FR_SORTED) if (out.indexOf(ar) !== -1) out = out.split(ar).join(en);
   return out;
 }
 
