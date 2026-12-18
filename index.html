@@ -1515,7 +1515,14 @@ function applyFs(v) {
   if (typeof applyLang === 'function') applyLang(LANG);
   setInterval(() => checkNotifications(false), 60000);
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(e => console.warn('sw', e));
+    navigator.serviceWorker.register('./sw.js').then(reg => { try { reg.update(); } catch (e) {} }).catch(e => console.warn('sw', e));
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      try {
+        if (sessionStorage.getItem('lc.swReloaded')) return;
+        sessionStorage.setItem('lc.swReloaded', '1');
+      } catch (e) {}
+      location.reload();
+    });
   }
 })();
 </script>
