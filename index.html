@@ -139,6 +139,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button class="x" id="clearQ" hidden aria-label="مسح">×</button>
   </div>
 
+  <div class="due" id="spaceWarn" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
   <div class="due" id="dueBanner" hidden></div>
   <div class="list" id="list"></div>
   <div class="empty" id="empty" hidden>
@@ -268,6 +269,18 @@ function saveSoon() {
 }
 function saveNow() { const c = cur(); if (!c) return; clearTimeout(saveTimer); Store.put(c).catch(saveFail); }
 
+async function spaceWarning() {
+  const box = $('#spaceWarn'); if (!box) return;
+  try {
+    if (!(navigator.storage && navigator.storage.estimate)) return;
+    const e = await navigator.storage.estimate();
+    const pct = e.quota ? (e.usage / e.quota) * 100 : 0;
+    if (pct >= 80) {
+      box.hidden = false;
+      box.innerHTML = '<b>مساحة التخزين قربت تخلص (' + pct.toFixed(0) + '%)</b><br>اعمل نسخة احتياطية وامسح صور مستندات قديمة من الملفات اللي خلصت.';
+    } else box.hidden = true;
+  } catch (err) {}
+}
 async function storageInfo() {
   const box = $('#spaceInfo'); if (!box) return;
   let text = '';
@@ -275,7 +288,8 @@ async function storageInfo() {
     if (navigator.storage && navigator.storage.estimate) {
       const e = await navigator.storage.estimate();
       const mb = n => (n / 1048576).toFixed(n > 104857600 ? 0 : 1);
-      text = 'المساحة المستخدمة: ' + mb(e.usage || 0) + ' ميجا' + (e.quota ? ' من حوالي ' + mb(e.quota) + ' ميجا متاحة للتطبيق' : '');
+      const pct = e.quota ? ((e.usage || 0) / e.quota) * 100 : 0;
+      text = 'المساحة المستخدمة: ' + mb(e.usage || 0) + ' ميجا' + (e.quota ? ' من حوالي ' + mb(e.quota) + ' ميجا متاحة للتطبيق (' + pct.toFixed(0) + '%)' : '');
     }
   } catch (err) { text = ''; }
   let persisted = false;
@@ -527,7 +541,7 @@ $('#docInput').addEventListener('change', async e => {
     if (!data) { failed++; continue; }
     c.docs.push({ id: uid(), name: f.name || 'صورة', data, at: Date.now() });
   }
-  saveNow(); renderDocs();
+  saveNow(); renderDocs(); spaceWarning();
   if (failed) alert('فيه ' + failed + ' صورة مش اتقرأت. جرب تصورها تاني أو خليها JPG.');
 });
 
@@ -617,6 +631,7 @@ $('#restoreInput').addEventListener('change', async e => {
   cases.forEach(c => { c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; });
   renderHome();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+  spaceWarning();
   checkNotifications(false);
   setInterval(() => checkNotifications(false), 60000);
   if ('serviceWorker' in navigator) {
