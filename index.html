@@ -964,6 +964,7 @@ async function applyRestore(incoming) {
 const DRIVE_CLIENT_ID = '335128745880-gfidvkgtjnmbir7ci9jj1mmm8nr2k26t.apps.googleusercontent.com';
 const DRIVE_SCOPE = 'openid email https://www.googleapis.com/auth/drive.file';
 const DRIVE_FOLDER_NAME = 'القضايا';
+const DRIVE_FILE_NAME = 'نسخة-القضايا.json';
 const DRIVE_ACCOUNT_KEY = 'lc.driveAccount';
 const DRIVE_SYNC_KEY = 'lc.driveSync.';
 let driveToken = '', driveTokenExp = 0, driveAccount = null, driveFolderId = '', driveBusy = false;
@@ -1131,7 +1132,7 @@ async function driveBackupNow() {
   try {
     await driveConnect(false);
     const folderId = await driveFolder();
-    const name = 'نسخة-القضايا-' + todayISO() + '.json';
+    const name = DRIVE_FILE_NAME;
     const payload = { app: 'lawcases', v: 1, at: new Date().toISOString(), cases: cases };
     await driveUpload(name, folderId, JSON.stringify(payload));
     lsSet(DRIVE_SYNC_KEY + driveAccount.sub, String(Date.now()));
