@@ -375,6 +375,8 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="mini" id="setBackupInfo" style="margin-top:10px"></div>
   <div class="drvnote">النسخة بتروح لحسابك انت على درايف، في فولدر «القضايا». التطبيق مش بيشوف أي ملف تاني في درايفك.</div>
   <div class="mini" id="diag" style="margin-top:10px"></div>
+  <div class="btns" style="margin-top:12px"><button id="checkUpdateBtn">تحقق من التحديث</button></div>
+  <div class="mini" style="margin-top:8px">لو التطبيق مش واخد آخر تحديث، دوس هنا: بيمسح الكاش ويجيب النسخة الجديدة.</div>
 </section>
 
 <div id="camView" hidden>
@@ -1331,7 +1333,8 @@ function sessionEvent(c, s) {
 const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B00A60" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 13v4M10 15h4"/></svg>';
 
 /* ---------- backup / restore ---------- */
-const APP_VERSION = 26;
+const BUILD = 'lawcases-v47';
+const APP_VERSION = 47;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -1953,6 +1956,9 @@ const FR = [
   ['التخزين مش محمي بالكامل — اعمل نسخة احتياطية كل فترة.', 'Storage is not fully protected — back up every so often.'],
   ['يوم/شهر/سنة', 'day/month/year'],
   ['الإصدار ', 'Version '],
+  ['تحقق من التحديث', 'Check for update'],
+  ['لو التطبيق مش واخد آخر تحديث، دوس هنا: بيمسح الكاش ويجيب النسخة الجديدة.', 'If the app is not on the latest version, tap here: it clears the cache and loads the new one.'],
+  ['بيتحقق…', 'Checking…'],
   [' · مشاركة الملفات: ', ' · file sharing: '],
   ['غير مدعومة على المتصفح ده', 'not supported in this browser'],
   ['مدعومة', 'supported'],
@@ -2064,6 +2070,13 @@ function applyFs(v) {
     window.scrollTo(0, 0);
   });
   $('#back3').addEventListener('click', () => { navBack(); });
+  const cu = $('#checkUpdateBtn');
+  if (cu) cu.addEventListener('click', async () => {
+    cu.disabled = true; cu.textContent = 'بيتحقق…';
+    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {}
+    try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } catch (e) {}
+    location.replace(location.pathname + '?t=' + Date.now());
+  });
   $('#setBackupBtn').addEventListener('click', () => $('#backupBtn').click());
   $('#setRestoreBtn').addEventListener('click', () => $('#restoreBtn').click());
 })();
@@ -2084,13 +2097,26 @@ function applyFs(v) {
   if (typeof applyLang === 'function') applyLang(LANG);
   setInterval(() => checkNotifications(false), 60000);
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').then(reg => { try { reg.update(); } catch (e) {} }).catch(e => console.warn('sw', e));
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      try { reg.update(); } catch (e) {}
+      const ping = () => { try { reg.update(); } catch (e) {} };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+      setInterval(ping, 15 * 60 * 1000);
+    }).catch(e => console.warn('sw', e));
+    let swSaid = false;
+    let ccReloaded = false;
+    navigator.serviceWorker.addEventListener('message', ev => {
+      const d = ev.data || {};
+      if (d.type !== 'sw-active') return;
+      swSaid = true;
+      if (d.ver && d.ver !== BUILD) { location.reload(); }
+    });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      try {
-        if (sessionStorage.getItem('lc.swReloaded')) return;
-        sessionStorage.setItem('lc.swReloaded', '1');
-      } catch (e) {}
-      location.reload();
+      setTimeout(() => {
+        if (swSaid || ccReloaded) return;
+        ccReloaded = true;
+        location.reload();
+      }, 1500);
     });
   }
 })();
