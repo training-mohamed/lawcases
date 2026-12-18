@@ -1675,8 +1675,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v57';
-const APP_VERSION = 57;
+const BUILD = 'lawcases-v58';
+const APP_VERSION = 58;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -2368,7 +2368,7 @@ function langWalk(root) {
 }
 function applyLang(v) {
   LANG = v === 'en' ? 'en' : 'ar';
-  document.documentElement.setAttribute('lang', LANG);
+  document.documentElement.setAttribute('lang', LANG === 'ar' ? 'ar-EG' : 'en');
   document.documentElement.setAttribute('dir', LANG === 'en' ? 'ltr' : 'rtl');
   lsSet(LANG_KEY, LANG);
   $$('.langbtn').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
