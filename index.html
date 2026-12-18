@@ -847,6 +847,7 @@ function paintDayList() {
 }
 /* ---------- phone back button (Android) ---------- */
 let navDepth = 0;
+let camFromSheet = false;
 function navPush() { navDepth++; try { history.pushState({ lc: navDepth }, ''); } catch (e) {} }
 function navTop() {
   const cam = $('#camView'); if (cam && !cam.hidden) return 'cam';
@@ -861,7 +862,7 @@ function navTop() {
 function navClose() {
   const top = navTop();
   if (!top) return false;
-  if (top === 'cam') { camStop(); return true; }
+  if (top === 'cam') { camStop(); if (camFromSheet) { camFromSheet = false; $('#docChoice').hidden = false; } return true; }
   if (top === 'docChoice') { $('#docChoice').hidden = true; return true; }
   if (top === 'driveList') { $('#driveList').hidden = true; return true; }
   if (top === 'sheet') { try { saveNow(); } catch (e) {} }
@@ -1090,7 +1091,9 @@ function camFail(text) {
   setTimeout(() => { navBack(); $('#docInput').click(); }, 1400);
 }
 async function camOpen() {
-  navPush();
+  const fromSheet = $('#docChoice') && !$('#docChoice').hidden;
+  camFromSheet = !!fromSheet;
+  if (!fromSheet) navPush();
   $('#docChoice').hidden = true;
   const view = $('#camView'), v = $('#camVideo'), msg = $('#camMsg');
   if (msg) { msg.hidden = true; msg.textContent = ''; }
