@@ -919,15 +919,13 @@ function navClose() {
   return true;
 }
 function navBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) {} } navClose(); }
+let navReady = false;
 window.addEventListener('popstate', () => {
   navBoot = null; navBootEntry = false;
+  if (!navReady) return;
   if (navDepth > 0) navDepth--;
   navClose();
-  setTimeout(() => {
-    if (navDepth > 0 && !navTop()) { navDepth--; try { history.back(); } catch (e) { navDepth = 0; } }
-  }, 80);
 });
-window.addEventListener('pageshow', () => { if (navTop() && navDepth === 0) { navDepth = 1; try { history.pushState({ lc: 1 }, ''); } catch (e) {} } });
 const NAV_KEY = 'lc.nav';
 let navBoot = null, navBootEntry = false, navSkipPush = false;
 try { const raw0 = sessionStorage.getItem(NAV_KEY); if (raw0) navBoot = JSON.parse(raw0); } catch (e) {}
@@ -1556,8 +1554,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v50';
-const APP_VERSION = 50;
+const BUILD = 'lawcases-v51';
+const APP_VERSION = 51;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
@@ -2315,6 +2313,10 @@ function applyFs(v) {
   try { history.replaceState({ lc: 0 }, ''); } catch (e) {}
   renderHome();
   try { restoreNav(); } catch (e) {}
+  setTimeout(() => {
+    if (navTop() && navDepth === 0) { navDepth = 1; try { history.pushState({ lc: 1 }, ''); } catch (e) {} }
+    navReady = true;
+  }, 500);
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
   backupState();
