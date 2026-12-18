@@ -212,7 +212,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button class="back" id="notifBtn">تشغيل التنبيهات</button>
   </div>
   <div class="secttl" style="margin-top:4px">التذكيرات</div>
-  <button class="add" id="calAll" style="margin-bottom:10px">📅 أضف كل التذكيرات للتقويم</button>
+  <button class="add" id="calAll" style="margin-bottom:10px">أضف كل التذكيرات للتقويم</button>
   <div class="mini" style="margin-bottom:10px">بينزّل ملف واحد فيه كل التذكيرات. افتحه من التنزيلات ← «إضافة إلى التقويم»، وهتتحط في تقويم تليفونك بتنبيه قبل كل واحد بنص ساعة — وده اللي بينبهك والتطبيق مقفول.</div>
   <div id="allRems"></div>
   <div class="mini" id="notifNote" style="margin-top:10px"></div>
@@ -536,6 +536,8 @@ function renderReminders() {
     box.appendChild(d);
   });
   const note = $('#notifNote');
+  const calAll = $('#calAll');
+  if (calAll) calAll.innerHTML = calIcon + ' أضف كل التذكيرات للتقويم';
   storageInfo();
   backupState();
   diagLine(canShareFiles(new File(['x'], 't.json', { type: 'application/json' })));
@@ -784,7 +786,7 @@ function backupDone() {
   try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
   backupState(); renderHome();
 }
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 function showShareNotice(name) {
   const html = '<b>النسخة نزلت في مجلد «التنزيلات» على تليفونك</b><br>' + esc(name) +
     '<br>افتح مجلد التنزيلات (أو اسحب من فوق لتحت في كروم وشوف التنزيلات) وابعت الملف على Instinct أو درايف أو واتساب من هناك.' +
