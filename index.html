@@ -77,7 +77,13 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .sheetbar .sp{flex:1}
 .danger{color:#b00020; border-color:#f0c9d2 !important}
 .sheet{position:relative}
-.head{display:flex; align-items:flex-start; gap:10px; margin-bottom:10px}
+.head{display:flex; flex-direction:column; align-items:stretch; gap:10px; margin-bottom:10px}
+.head .logo{order:1; align-self:center}
+.head .box{order:2; width:100%; box-sizing:border-box}
+#sheet{display:flex; flex-direction:column}
+#sheet > .sheetbar{order:1}
+#sheet > .sheet{order:2}
+#sheet > .btns{order:3}
 .box{flex:1; min-width:0; border:1.5px solid #2b2b2b; border-radius:12px; padding:4px 10px 6px}
 .f{display:flex; align-items:baseline; gap:6px; border-bottom:1px solid var(--line); padding:3px 0}
 .f:last-child{border-bottom:0}
@@ -134,6 +140,9 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
+.docrow{display:flex; align-items:center; gap:8px; margin-bottom:8px}
+.docrow img{width:86px; height:86px; object-fit:cover; border-radius:10px; flex:0 0 86px; cursor:pointer}
+.docnote{flex:1; min-width:0; border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:13px; background:#fff}
 .dpick{position:fixed; z-index:300; background:#fff; border:1px solid #eceff1; border-radius:18px; box-shadow:0 12px 40px rgba(0,0,0,.22); padding:14px 14px 10px; direction:rtl; box-sizing:border-box}
 .dph{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
 .dpt{font-weight:700; font-size:15px; color:#202124}
@@ -276,7 +285,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
     <div class="sp"></div>
     <button class="back danger" id="delCase">حذف الملف</button>
   </div>
-  <div class="btns col" style="margin:10px 14px 0">
+  <div class="btns col" style="margin:10px 14px 26px">
     <button id="casePdfShare">مشاركة الملف PDF</button>
     <button id="casePdfSave">حفظ الملف على الجهاز</button>
     <button id="caseCalAll">أضف كل مواعيد الملف لتقويم الجوال</button>
@@ -510,7 +519,7 @@ function decorateDates(root) {
     lab.addEventListener('blur', commit);
     lab.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); lab.blur(); } });
     ico.style.pointerEvents = 'auto'; ico.style.cursor = 'pointer';
-    ico.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); try { if (inp.showPicker) { inp.showPicker(); } else { inp.click(); } } catch (e) { try { inp.click(); } catch (e2) {} } });
+    ico.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); dpOpen(inp, ico); });
     sync();
   });
 }
@@ -779,10 +788,17 @@ function renderDocs() {
   const box = $('#docs'); box.innerHTML = '';
   if (!(c.docs || []).length) { box.innerHTML = '<div class="mini">مفيش صور مستندات.</div>'; return; }
   c.docs.forEach(p => {
-    const d = document.createElement('div'); d.className = 'doc';
-    d.innerHTML = '<img src="' + p.data + '" alt="' + esc(p.name || 'مستند') + '" loading="lazy">';
-    d.addEventListener('click', () => showViewer(p.id));
-    box.appendChild(d);
+    const row = document.createElement('div'); row.className = 'docrow';
+    const img = document.createElement('img');
+    img.className = 'doc'; img.loading = 'lazy'; img.src = p.data; img.alt = p.name || 'مستند';
+    img.addEventListener('click', () => showViewer(p.id));
+    const note = document.createElement('input');
+    note.className = 'docnote'; note.type = 'text'; note.value = p.note || '';
+    note.placeholder = 'اكتب ملاحظة على الصورة دي';
+    note.addEventListener('input', () => { p.note = note.value; saveSoon(); });
+    note.addEventListener('change', () => { p.note = note.value; saveNow(); });
+    row.appendChild(img); row.appendChild(note);
+    box.appendChild(row);
   });
 }
 
@@ -1589,21 +1605,40 @@ async function pdfRenderCase(c) {
   head('صور المستندات');
   const docs = c.docs || [];
   if (!docs.length) para('مفيش صور مستندات.', 20, false, '#666');
-  for (let i = 0; i < docs.length; i++) {
-    const p = docs[i];
-    const img = await pdfLoadImg(p.data);
-    if (!img || !img.width) { para('صورة مستند (مقدرتش أفتحها)', 19, false, '#666'); continue; }
-    let w = Math.min(CW, img.width), h = img.height * (w / img.width);
-    if (h > 560) { h = 560; w = img.width * (h / img.height); }
-    need(h + 40);
-    ctx.drawImage(img, W - M - w, y, w, h);
-    y += h + 10;
-    para('صورة ' + (i + 1) + ' من ' + docs.length, 17, false, '#666');
-    y += 10;
-  }
+  else para('صور المستندات: ' + docs.length + ' — كل صورة في صفحة لوحدها بعد الصفحات دي.', 20, false);
   need(40);
   para('اتولد من تطبيق ملفات القضايا — ' + fmtWhen(Date.now()), 17, false, '#777');
   return pages;
+}
+async function pdfPhotoImage(p) {
+  const data = String(p.data || '');
+  const note = String(p.note || '').trim();
+  const isJpeg = data.indexOf('data:image/jpeg') === 0 || data.indexOf('data:image/jpg') === 0;
+  const img = await pdfLoadImg(data);
+  if (!img || !img.width) return null;
+  if (isJpeg && !note) {
+    const b = atob(data.split(',')[1] || '');
+    const bytes = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
+    if (bytes.length > 100) return { bytes: bytes, w: img.width, h: img.height };
+  }
+  const W = Math.max(img.width, 1240);
+  const noteH = note ? Math.round(Math.max(150, W * 0.10)) : 0;
+  const H = Math.round(img.height * (W / img.width)) + noteH;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  const ph = Math.round(img.height * (W / img.width));
+  ctx.drawImage(img, 0, 0, W, ph);
+  if (note) {
+    ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#151515';
+    const fs = Math.max(22, Math.round(W * 0.026));
+    ctx.font = '400 ' + fs + 'px Tahoma, Arial, sans-serif';
+    let y2 = ph + Math.round(fs * 0.7);
+    for (const line of pdfLines(ctx, note, W - 80)) { ctx.fillText(line, W - 40, y2); y2 += Math.round(fs * 1.5); }
+  }
+  return pdfJpegFromCanvas(cv);
 }
 function pdfJpegFromCanvas(cv) {
   const url = cv.toDataURL('image/jpeg', 0.8);
@@ -1631,7 +1666,10 @@ function pdfAssemble(imgs) {
     const im = imgs[i];
     const pw = 595.28, ph = 841.89;
     off[pO(i)] = total; add(pO(i) + ' 0 obj' + NL + '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + gO(i) + ' 0 R >> >> /Contents ' + cO(i) + ' 0 R >>' + NL + 'endobj' + NL);
-    const content = 'q' + NL + pw + ' 0 0 ' + ph + ' 0 0 cm' + NL + '/Im0 Do' + NL + 'Q' + NL;
+    const sc = Math.min(pw / im.w, ph / im.h);
+    const dw = im.w * sc, dh = im.h * sc;
+    const dx = (pw - dw) / 2, dy = (ph - dh) / 2;
+    const content = 'q' + NL + dw + ' 0 0 ' + dh + ' ' + dx + ' ' + dy + ' cm' + NL + '/Im0 Do' + NL + 'Q' + NL;
     off[cO(i)] = total; add(cO(i) + ' 0 obj' + NL + '<< /Length ' + content.length + ' >>' + NL + 'stream' + NL + content + 'endstream' + NL + 'endobj' + NL);
     off[gO(i)] = total; add(gO(i) + ' 0 obj' + NL + '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>' + NL + 'stream' + NL);
     add(im.bytes);
@@ -1648,6 +1686,10 @@ function pdfAssemble(imgs) {
 async function pdfBuildCase(c) {
   const pages = await pdfRenderCase(c);
   const imgs = pages.map(pdfJpegFromCanvas);
+  for (const p of (c.docs || [])) {
+    const im = await pdfPhotoImage(p);
+    if (im) imgs.push(im);
+  }
   return pdfAssemble(imgs);
 }
 async function pdfCaseAction(share) {
@@ -1685,8 +1727,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v59';
-const APP_VERSION = 59;
+const BUILD = 'lawcases-v60';
+const APP_VERSION = 60;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
