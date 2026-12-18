@@ -119,6 +119,8 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt .dtv{position:absolute; right:0; left:21px; font-size:12.5px; color:#151515; pointer-events:none;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .dt .dtv.empty{color:#9a9a9a; font-size:11.5px}
+.cal{border:0; background:transparent; padding:3px; display:grid; place-items:center; cursor:pointer; flex:0 0 auto}
+.cal:active{opacity:.6}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
 .btns{display:flex; gap:8px; margin-top:10px}
 .btns button{flex:1; border:1px solid #e0d3da; background:#fff; border-radius:10px; padding:11px; font-size:13px; cursor:pointer}
@@ -207,6 +209,8 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button class="back" id="notifBtn">تشغيل التنبيهات</button>
   </div>
   <div class="secttl" style="margin-top:4px">التذكيرات</div>
+  <button class="add" id="calAll" style="margin-bottom:10px">📅 أضف كل التذكيرات للتقويم</button>
+  <div class="mini" style="margin-bottom:10px">بينزّل ملف واحد فيه كل التذكيرات. افتحه من التنزيلات ← «إضافة إلى التقويم»، وهتتحط في تقويم تليفونك بتنبيه قبل كل واحد بنص ساعة — وده اللي بينبهك والتطبيق مقفول.</div>
   <div id="allRems"></div>
   <div class="mini" id="notifNote" style="margin-top:10px"></div>
   <div class="btns">
@@ -435,6 +439,7 @@ function renderSessions() {
     d.innerHTML =
       '<div class="sh"><span class="n">جلسة ' + (i + 1) + '</span>' +
         '<input type="date" data-f="date" value="' + esc(s.date || '') + '">' +
+        '<button class="cal" data-act="calSess" aria-label="أضف الجلسة للتقويم">' + calIcon + '</button>' +
         '<button class="del" data-act="delSess" aria-label="حذف الجلسة">×</button></div>' +
       '<div class="b"><div class="lbl">ما تم فيها من دفاع</div>' +
         '<textarea data-f="done" rows="2" placeholder="اكتب اللي حصل في الجلسة">' + esc(s.done || '') + '</textarea>' +
@@ -443,6 +448,11 @@ function renderSessions() {
     d.addEventListener('input', e => {
       const f = e.target.dataset.f; if (!f) return;
       s[f] = e.target.value; autoGrow(e.target); saveSoon();
+    });
+    d.querySelector('[data-act="calSess"]').addEventListener('click', () => {
+      if (!s.date) { alert('اكتب تاريخ الجلسة الأول.'); return; }
+      downloadICS('جلسة-' + (c.caseNumber || 'قضية') + '-' + s.date + '.ics', [sessionEvent(c, s)]);
+      alert('نزل ملف الجلسة. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(s.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
     });
     d.querySelector('[data-act="delSess"]').addEventListener('click', () => {
       if (!confirm('تحذف الجلسة دي؟')) return;
@@ -475,9 +485,16 @@ function renderCaseRems() {
     d.innerHTML = '<input type="date" data-f="date" value="' + esc(r.date || '') + '">' +
       '<input type="text" data-f="note" value="' + esc(r.note || '') + '" placeholder="تذكير بإيه؟">' +
       (isDue(r) ? '<span class="tag">مستحق</span>' : '') +
+      '<button class="cal" data-act="calRem" aria-label="أضف التذكير للتقويم">' + calIcon + '</button>' +
       '<button class="del" data-act="delRem" aria-label="حذف">×</button>';
     d.addEventListener('input', e => { const f = e.target.dataset.f; if (!f) return; r[f] = e.target.value; saveSoon(); });
     d.addEventListener('change', () => renderCaseRems());
+    d.querySelector('[data-act="calRem"]').addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (!r.date) { alert('اكتب تاريخ التذكير الأول.'); return; }
+      downloadICS('تذكير-' + r.date + '.ics', [reminderEvent(c, r)]);
+      alert('نزل ملف التذكير. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(r.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
+    });
     d.querySelector('[data-act="delRem"]').addEventListener('click', () => {
       c.reminders = c.reminders.filter(x => x.id !== r.id); saveNow(); renderCaseRems(); decorateDates($('#sheet')); renderHome();
     });
@@ -497,7 +514,14 @@ function renderReminders() {
       '<div style="font-size:13px;font-weight:600">' + esc(r.note || 'تذكير') + '</div>' +
       '<div style="font-size:11px;color:#555">' + esc(caseLabel(c)) + (c.client ? ' — ' + esc(c.client) : '') + ' • ' + esc(fmtD(r.date)) +
       (isDue(r) ? ' • <b style="color:#B00A60">مستحق</b>' : '') + '</div></div>' +
+      '<button class="cal" data-act="calOne" aria-label="أضف للتقويم" style="border:0;background:transparent;padding:4px">' + calIcon + '</button>' +
       '<button class="del" data-act="done" style="border:1px solid #e0d3da;border-radius:8px;background:#fff;padding:8px 10px;font-size:12px;color:#151515">تم</button>';
+    d.querySelector('[data-act="calOne"]').addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!r.date) { alert('التذكير من غير تاريخ.'); return; }
+      downloadICS('تذكير-' + r.date + '.ics', [reminderEvent(c, r)]);
+      alert('نزل ملف التذكير. افتحه من التنزيلات ← «إضافة إلى التقويم» وهيتحط يوم ' + fmtD(r.date) + ' الساعة 9 الصبح مع تنبيه قبلها بنص ساعة.');
+    });
     d.querySelector('[data-act="done"]').addEventListener('click', ev => {
       ev.stopPropagation(); r.done = true; Store.put(c); renderReminders(); renderHome();
     });
@@ -619,6 +643,12 @@ $('#addRem').addEventListener('click', () => {
   if (rows.length) rows[rows.length - 1].focus();
 });
 
+$('#calAll').addEventListener('click', () => {
+  const all = allReminders().filter(x => x.r.date);
+  if (!all.length) { alert('مفيش تذكيرات بتاريخ.'); return; }
+  downloadICS('كل-التذكيرات-' + todayISO() + '.ics', all.map(x => reminderEvent(x.c, x.r)));
+  alert('نزل ملف فيه ' + all.length + ' تذكير. افتحه من التنزيلات ← «إضافة إلى التقويم» ووافق على الكل.');
+});
 $('#notifBtn').addEventListener('click', async () => {
   if (!('Notification' in window)) { alert('المتصفح ده مش بيدعم التنبيهات.'); return; }
   try { await Notification.requestPermission(); } catch (e) {}
@@ -639,6 +669,75 @@ function checkNotifications(force) {
     } catch (e) {}
   });
 }
+
+/* ---------- calendar (.ics) export: works with no account, no internet ---------- */
+function icsEsc(v) {
+  return String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+function icsFold(line) {
+  const enc = new TextEncoder(); let out = '', cur = '', bytes = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > 73) { out += cur + '\r\n '; cur = ''; bytes = 0; }
+    cur += ch; bytes += b;
+  }
+  return out + cur;
+}
+function icsStamp() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + 'T' + p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds()) + 'Z';
+}
+function buildICS(events) {
+  const stamp = icsStamp(), L = [];
+  L.push('BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LawCases//Case Files//AR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH');
+  events.forEach(e => {
+    const d = String(e.date || '').replace(/-/g, '');
+    if (d.length !== 8) return;
+    L.push('BEGIN:VEVENT');
+    L.push('UID:' + e.uid + '@lawcases');
+    L.push('DTSTAMP:' + stamp);
+    L.push('DTSTART:' + d + 'T090000');
+    L.push('DTEND:' + d + 'T093000');
+    L.push(icsFold('SUMMARY:' + icsEsc(e.summary)));
+    if (e.description) L.push(icsFold('DESCRIPTION:' + icsEsc(e.description)));
+    if (e.location) L.push(icsFold('LOCATION:' + icsEsc(e.location)));
+    L.push('BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', icsFold('DESCRIPTION:' + icsEsc(e.summary)), 'END:VALARM');
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n') + '\r\n';
+}
+function downloadICS(name, events) {
+  if (!events.length) { alert('مفيش حاجة تتحط في التقويم.'); return; }
+  const blob = new Blob([buildICS(events)], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function caseInfo(c) {
+  const bits = [];
+  if (c.caseNumber) bits.push('قضية ' + c.caseNumber + (c.year ? ' / ' + c.year : ''));
+  if (c.client) bits.push('الموكل: ' + c.client);
+  if (c.plaintiff) bits.push('المدعي: ' + c.plaintiff);
+  if (c.defendant) bits.push('المدعي عليه: ' + c.defendant);
+  if (c.court) bits.push('المحكمة: ' + c.court);
+  if (c.circuit) bits.push('الدائرة: ' + c.circuit);
+  if (c.subject) bits.push('الموضوع: ' + c.subject);
+  return bits.join(' — ');
+}
+function reminderEvent(c, r) {
+  return { uid: 'rem-' + r.id, date: r.date, summary: 'تذكير: ' + (r.note || 'ملف ' + caseLabel(c)),
+    description: caseInfo(c), location: c.court || '' };
+}
+function sessionEvent(c, s) {
+  return { uid: 'sess-' + s.id, date: s.date,
+    summary: 'جلسة ' + caseLabel(c) + (c.court ? ' — ' + c.court : ''),
+    description: caseInfo(c) + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
+    location: c.court || '' };
+}
+const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B00A60" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 13v4M10 15h4"/></svg>';
 
 /* ---------- backup / restore ---------- */
 const BACKUP_KEY = 'lc.lastBackup';
