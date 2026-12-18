@@ -152,6 +152,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button class="x" id="clearQ" hidden aria-label="مسح">×</button>
   </div>
 
+  <div class="due" id="shareNoticeHome" hidden style="background:#e9f7ef;border-color:#9fd0b0"></div>
   <div class="due" id="backupNudge" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
   <div class="due" id="spaceWarn" hidden style="background:#fff6e5;border-color:#e8c98a"></div>
   <div class="due" id="dueBanner" hidden></div>
@@ -218,7 +219,9 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
     <button id="restoreBtn">استرجاع نسخة</button>
   </div>
   <div class="mini" style="margin-top:8px">لو تليفونك بيدعم المشاركة: بعد ما تدوس «نسخة احتياطية» هيطلعلك شيت المشاركة والملف جواه — اختار Instinct أو درايف أو واتساب وابعته. مفيش حاجة بتتبعت لوحدها، لازم انت تختار وتبعتها بنفسك.</div>
+  <div class="due" id="shareNotice" hidden style="background:#e9f7ef;border-color:#9fd0b0"></div>
   <div class="mini" id="backupInfo" style="margin-top:12px"></div>
+  <div class="mini" id="diag" style="margin-top:6px"></div>
   <div class="mini" id="spaceInfo" style="margin-top:10px"></div>
   <input id="restoreInput" type="file" accept="application/json,.json" hidden>
 </section>
@@ -532,6 +535,7 @@ function renderReminders() {
   const note = $('#notifNote');
   storageInfo();
   backupState();
+  diagLine(canShareFiles(new File(['x'], 't.json', { type: 'application/json' })));
   if (!('Notification' in window)) note.textContent = 'المتصفح ده مش بيدعم التنبيهات. التذكيرات هتظهرلك جوه التطبيق.';
   else if (Notification.permission === 'granted') note.textContent = 'التنبيهات شغالة والتطبيق مفتوح. لما تقفله، التذكيرات المستحقة هتظهرلك أول ما تفتحه.';
   else if (Notification.permission === 'denied') note.textContent = 'التنبيهات مرفوضة من إعدادات المتصفح. التذكيرات هتظهرلك جوه التطبيق.';
@@ -777,20 +781,41 @@ function backupDone() {
   try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
   backupState(); renderHome();
 }
+const APP_VERSION = 11;
+function showShareNotice(name) {
+  const html = '<b>النسخة نزلت في مجلد «التنزيلات» على تليفونك</b><br>' + esc(name) +
+    '<br>افتح مجلد التنزيلات (أو اسحب من فوق لتحت في كروم وشوف التنزيلات) وابعت الملف على Instinct أو درايف أو واتساب من هناك.' +
+    '<div style="margin-top:6px"><button class="back" style="font-size:12px;padding:6px 10px" onclick="this.closest(\'.due\').hidden=true">تمام</button></div>';
+  ['#shareNotice', '#shareNoticeHome'].forEach(sel => { const b = $(sel); if (b) { b.innerHTML = html; b.hidden = false; } });
+}
+function diagLine(canShare) {
+  const box = $('#diag'); if (!box) return;
+  box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
+}
+function canShareFiles(file) {
+  try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch (e) { return false; }
+}
 $('#backupBtn').addEventListener('click', async () => {
+  const t0 = Date.now();
   const file = backupFile();
-  const canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
-  if (canShare) {
+  const buildMs = Date.now() - t0;
+  const canShare = canShareFiles(file);
+  diagLine(canShare);
+  // A share call must run inside the tap, and Android drops the gesture if it goes stale,
+  // so a slow build (very large data) skips the sheet instead of opening nothing.
+  if (canShare && buildMs < 2000) {
     try {
       await navigator.share({ files: [file], title: 'نسخة احتياطية — ملفات القضايا', text: 'نسخة احتياطية من تطبيق ملفات القضايا' });
+      ['#shareNotice', '#shareNoticeHome'].forEach(sel => { const b = $(sel); if (b) b.hidden = true; });
       backupDone();
       return;
     } catch (err) {
-      if (err && err.name === 'AbortError') { downloadFile(file); backupDone(); return; }
+      if (err && err.name === 'AbortError') { downloadFile(file); backupDone(); showShareNotice(file.name); return; }
     }
   }
-  downloadFile(file); backupDone();
-  if (!canShare) alert('الملف نزل على تليفونك.\nالمتصفح ده مش بيدعم المشاركة المباشرة، تقدر تبعته بنفسك من مجلد التنزيلات (مثلاً تبعته على Instinct أو ترفعه على درايف).');
+  downloadFile(file); backupDone(); showShareNotice(file.name);
+  if (!canShare) alert('الملف نزل على تليفونك.\nمتصفحك مش بيدعم المشاركة المباشرة، فالملف في مجلد «التنزيلات» — افتحه من هناك وابعته على Instinct أو درايف.');
+  else alert('الملف نزل على تليفونك في مجلد «التنزيلات» — افتحه من هناك وابعته على Instinct أو درايف.');
 });
 $('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
 $('#restoreInput').addEventListener('change', async e => {
