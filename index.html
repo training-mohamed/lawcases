@@ -1537,7 +1537,7 @@ function dpOpen(inp, anchor) {
     let h = '<div class="dptitle">اختار التاريخ</div>';
     h += '<div class="dpbig"><span class="dpbigv' + (typed ? '' : ' empty') + '">' + big + '</span>' + CAL + '</div>';
     h += '<div class="dpfieldlbl">التاريخ</div>';
-    h += '<div class="dpfld"><input type="text" class="dpin" inputmode="numeric" autocomplete="off" placeholder="يوم/شهر/سنة" value="' + typed + '"><button type="button" class="dpclearx" aria-label="مسح">✕</button></div>';
+    h += '<div class="dpfld"><input type="text" class="dpin" inputmode="numeric" autocomplete="off" placeholder="يوم/شهر/سنة" readonly value="' + typed + '"><button type="button" class="dpclearx" aria-label="مسح">✕</button></div>';
     h += '<div class="dperr" hidden></div>';
     h += '<div class="dph"><button type="button" class="dpn" data-nav="-1">‹</button><div class="dpt">' + MN[m - 1] + ' ' + y + '</div><button type="button" class="dpn" data-nav="1">›</button></div>';
     h += '<div class="dpg">' + gridHTML() + '</div>';
@@ -1610,6 +1610,7 @@ function dpOpen(inp, anchor) {
     paintGrid();
   }
   el.innerHTML = shell();
+  try { if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur(); } catch (e) {}
   el.querySelectorAll('[data-nav]').forEach(function (b) {
     b.addEventListener('click', function (ev) {
       ev.preventDefault(); ev.stopPropagation();
@@ -1618,7 +1619,10 @@ function dpOpen(inp, anchor) {
   });
   const tin = el.querySelector('.dpin');
   if (tin) {
-    tin.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    const unlockField = function () { if (tin.readOnly) { tin.readOnly = false; try { tin.focus(); } catch (e) {} } };
+    tin.addEventListener('pointerdown', unlockField);
+    tin.addEventListener('touchstart', unlockField, { passive: true });
+    tin.addEventListener('click', function (ev) { ev.stopPropagation(); unlockField(); });
     tin.addEventListener('input', function () {
       const raw = tin.value;
       const caret = tin.selectionStart == null ? raw.length : tin.selectionStart;
@@ -1696,7 +1700,8 @@ function dpOpen(inp, anchor) {
   setTimeout(holdScroll, 340);
   const vv2 = window.visualViewport;
   if (vv2) {
-    const onVV = function () { place(); holdScroll(); };
+    const vvStartH = Math.round(vv2.height);
+    const onVV = function () { place(); holdScroll(); if (Math.round(vv2.height) >= vvStartH - 4) { pinScroll(keepY); } };
     try { vv2.addEventListener('resize', onVV); vv2.addEventListener('scroll', onVV); } catch (e) {}
     const stopVV = setInterval(function () { if (!document.body.contains(el)) { try { vv2.removeEventListener('resize', onVV); vv2.removeEventListener('scroll', onVV); } catch (e) {} clearInterval(stopVV); } }, 500);
   }
@@ -2395,8 +2400,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v84';
-const APP_VERSION = 84;
+const BUILD = 'lawcases-v85';
+const APP_VERSION = 85;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
