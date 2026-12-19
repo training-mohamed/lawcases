@@ -1856,7 +1856,7 @@ function pdfNodeShot(el, css, scale) {
   if (!w || !h) return Promise.resolve(null);
   const clone = el.cloneNode(true);
   clone.style.position = 'static'; clone.style.left = 'auto'; clone.style.top = 'auto'; clone.style.margin = '0';
-  const html = '<div xmlns=""http://www.w3.org/1999/xhtml" style="width:' + w + 'px;background:#fff;direction:rtl">' + (css ? '<style>' + css.split('<').join('&lt;') + '</style>' : '') + clone.outerHTML + '</div>';
+  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;background:#fff;direction:rtl">' + (css ? '<style>' + css.split('<').join('&lt;') + '</style>' : '') + clone.outerHTML + '</div>';
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="' + w + '" height="' + h + '">' + html + '</foreignObject></svg>';
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   return new Promise(function (res) {
@@ -2323,8 +2323,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v75';
-const APP_VERSION = 75;
+const BUILD = 'lawcases-v76';
+const APP_VERSION = 76;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
