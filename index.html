@@ -140,9 +140,9 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
-.docrow{display:flex; align-items:center; gap:8px; margin-bottom:8px}
-.docrow img{width:86px; height:86px; object-fit:cover; border-radius:10px; flex:0 0 86px; cursor:pointer}
-.docnote{flex:1; min-width:0; border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:13px; background:#fff}
+.docrow{margin-bottom:16px}
+.docrow img{width:96px; height:96px; object-fit:cover; border-radius:12px; display:block; margin-bottom:8px; cursor:pointer}
+.docnote{display:block; width:100%; box-sizing:border-box; min-height:110px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14px; line-height:1.7; background:#fff; resize:vertical; font-family:inherit}
 .dpick{position:fixed; z-index:300; background:#fff; border:1px solid #eceff1; border-radius:18px; box-shadow:0 12px 40px rgba(0,0,0,.22); padding:14px 14px 10px; direction:rtl; box-sizing:border-box}
 .dph{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
 .dpt{font-weight:700; font-size:15px; color:#202124}
@@ -152,6 +152,10 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dpd{border:0; background:transparent; border-radius:50%; height:40px; font-size:14px; color:#202124; cursor:pointer; line-height:1; padding:0}
 .dpd.today{box-shadow:inset 0 0 0 1.5px #B00A60; color:#B00A60; font-weight:700}
 .dpd.sel{background:#B00A60; color:#fff; font-weight:700}
+.dpinrow{margin-bottom:10px}
+.dpin{width:100%; box-sizing:border-box; border:1px solid #dadce0; border-radius:10px; padding:10px 12px; font-size:14px; text-align:center; color:#202124; background:#fff}
+.dpy{display:flex; gap:6px; margin-bottom:8px}
+.dpy button{flex:1; border:1px solid #dadce0; background:#fff; border-radius:10px; padding:8px 0; font-size:12px; color:#3c4043; cursor:pointer}
 .dpf{display:flex; justify-content:space-between; margin-top:10px; gap:8px}
 .dpf button{border:1px solid #dadce0; background:#fff; border-radius:10px; padding:10px 16px; font-size:13px; color:#202124; cursor:pointer}
 .cal{border:0; background:transparent; padding:3px; display:grid; place-items:center; cursor:pointer; flex:0 0 auto}
@@ -792,10 +796,10 @@ function renderDocs() {
     const img = document.createElement('img');
     img.className = 'doc'; img.loading = 'lazy'; img.src = p.data; img.alt = p.name || 'مستند';
     img.addEventListener('click', () => showViewer(p.id));
-    const note = document.createElement('input');
-    note.className = 'docnote'; note.type = 'text'; note.value = p.note || '';
+    const note = document.createElement('textarea');
+    note.className = 'docnote'; note.rows = 3; note.value = p.note || '';
     note.placeholder = 'اكتب ملاحظة على الصورة دي';
-    note.addEventListener('input', () => { p.note = note.value; saveSoon(); });
+    note.addEventListener('input', () => { p.note = note.value; autoGrow(note); saveSoon(); });
     note.addEventListener('change', () => { p.note = note.value; saveNow(); });
     row.appendChild(img); row.appendChild(note);
     box.appendChild(row);
@@ -1404,13 +1408,18 @@ function dpOpen(inp, anchor) {
   el.className = 'dpick';
   document.body.appendChild(el);
   dpEl = el;
+  el.addEventListener('click', function (ev) { ev.stopPropagation(); });
   const MN = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const WD = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
   function draw() {
     const first = new Date(y, m - 1, 1);
     const off = (first.getDay() + 1) % 7;
     const days = new Date(y, m, 0).getDate();
-    let h = '<div class="dph"><button type="button" class="dpn" data-nav="1">‹</button><div class="dpt">' + MN[m - 1] + ' ' + y + '</div><button type="button" class="dpn" data-nav="-1">›</button></div><div class="dpg">';
+    const curTxt = (sel ? String(sel).padStart(2, '0') + '/' + String(m).padStart(2, '0') + '/' + y : '');
+    let h = '<div class="dpinrow"><input type="text" class="dpin" inputmode="numeric" placeholder="يوم/شهر/سنة" value="' + curTxt + '"></div>';
+    h += '<div class="dph"><button type="button" class="dpn" data-nav="-1">‹</button><div class="dpt">' + MN[m - 1] + ' ' + y + '</div><button type="button" class="dpn" data-nav="1">›</button></div>';
+    h += '<div class="dpy"><button type="button" data-y="-1">سنة −</button><button type="button" data-y="1">سنة +</button></div>';
+    h += '<div class="dpg">';
     for (const w of WD) h += '<div class="dpw">' + w + '</div>';
     for (let i = 0; i < off; i++) h += '<div></div>';
     for (let d = 1; d <= days; d++) {
@@ -1439,6 +1448,25 @@ function dpOpen(inp, anchor) {
         dpClose();
       });
     });
+    el.querySelectorAll('[data-y]').forEach(function (b) {
+      b.addEventListener('click', function (ev2) { ev2.stopPropagation(); y += Number(b.dataset.y); draw(); });
+    });
+    const tin = el.querySelector('.dpin');
+    if (tin) {
+      tin.addEventListener('click', function (ev2) { ev2.stopPropagation(); });
+      tin.addEventListener('change', function () {
+        const iso = parseD(tin.value);
+        if (!iso) { tin.value = ''; return; }
+        const pp = iso.split('-');
+        y = Number(pp[0]); m = Number(pp[1]); sel = Number(pp[2]);
+        p0[0] = pp[0]; p0[1] = pp[1]; p0[2] = pp[2];
+        inp.value = iso;
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        if (inp._sync) inp._sync();
+        draw();
+      });
+    }
     el.querySelector('[data-clear]').addEventListener('click', function () {
       inp.value = '';
       inp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1727,8 +1755,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v60';
-const APP_VERSION = 60;
+const BUILD = 'lawcases-v61';
+const APP_VERSION = 61;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
