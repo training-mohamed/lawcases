@@ -1435,16 +1435,23 @@ const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" str
 /* ---------- in-app date picker (dd/mm/yyyy, never the phone's) ---------- */
 let dpEl = null;
 let dpKeepY = null;
+function pinScroll(y) {
+  if (y == null) return;
+  const back = function () { if (Math.abs((window.scrollY || 0) - y) > 4) { try { window.scrollTo(0, y); } catch (e) {} } };
+  back();
+  requestAnimationFrame(back);
+  [70, 160, 320, 600, 1000].forEach(function (ms) { setTimeout(back, ms); });
+}
 function keepScroll(fn) {
   const y = Math.round(window.scrollY || 0);
-  try { fn(); } finally {
-    const back = function () { if (Math.abs((window.scrollY || 0) - y) > 4) { try { window.scrollTo(0, y); } catch (e) {} } };
-    back();
-    requestAnimationFrame(back);
-    setTimeout(back, 90);
-  }
+  try { fn(); } finally { pinScroll(y); }
 }
-function dpClose() { if (dpEl) { try { dpEl.remove(); } catch (e) {} dpEl = null; } const y = dpKeepY; if (y != null && Math.abs((window.scrollY || 0) - y) > 40) { try { window.scrollTo(0, y); } catch (e) {} } }
+function dpClose() {
+  const y = dpKeepY;
+  try { if (dpEl && document.activeElement && dpEl.contains(document.activeElement)) document.activeElement.blur(); } catch (e) {}
+  if (dpEl) { try { dpEl.remove(); } catch (e) {} dpEl = null; }
+  if (y != null) pinScroll(y);
+}
 function dpFmt(raw) {
   const ar = '٠١٢٣٤٥٦٧٨٩', en = '0123456789';
   let s = '';
@@ -1625,16 +1632,20 @@ function dpOpen(inp, anchor) {
   el.style.width = Math.min(340, maxW) + 'px';
   function place() {
     const r = anchor.getBoundingClientRect();
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const vv = window.visualViewport;
+    const vw = window.innerWidth;
+    const vh = vv ? Math.round(vv.height) : window.innerHeight;
+    const vTop = vv ? Math.round(vv.offsetTop) : 0;
+    const vBot = vTop + vh;
     const w = el.offsetWidth, h = el.offsetHeight;
     let left = Math.max(safeLeft, Math.min(vw - w - 8, r.right - w));
     let top = r.bottom + 6;
-    if (top + h > vh - 8) top = r.top - h - 6;
-    if (top < 8) top = 8;
-    if (top + h > vh - 8) {
+    if (top + h > vBot - 8) top = r.top - h - 6;
+    if (top < vTop + 8) top = vTop + 8;
+    if (top + h > vBot - 8) {
       el.style.maxHeight = Math.max(200, vh - 16) + 'px';
       el.style.overflowY = 'auto';
-      top = 8;
+      top = vTop + 8;
     }
     el.style.left = Math.round(left) + 'px';
     el.style.top = Math.round(top) + 'px';
@@ -1648,6 +1659,12 @@ function dpOpen(inp, anchor) {
   requestAnimationFrame(function () { place(); holdScroll(); });
   setTimeout(function () { place(); holdScroll(); }, 120);
   setTimeout(holdScroll, 340);
+  const vv2 = window.visualViewport;
+  if (vv2) {
+    const onVV = function () { place(); holdScroll(); };
+    try { vv2.addEventListener('resize', onVV); vv2.addEventListener('scroll', onVV); } catch (e) {}
+    const stopVV = setInterval(function () { if (!document.body.contains(el)) { try { vv2.removeEventListener('resize', onVV); vv2.removeEventListener('scroll', onVV); } catch (e) {} clearInterval(stopVV); } }, 500);
+  }
 }
 document.addEventListener('click', function (e) {
   if (!dpEl) return;
@@ -1720,7 +1737,7 @@ async function pdfRenderCase(c) {
   function para(text, size, bold, color) {
     const s = String(text == null ? '' : text);
     if (!s.trim()) return;
-    size = Math.round(size * 1.35);
+    size = Math.round(size * 1.62);
     setFont(size, bold); ctx.fillStyle = color || '#151515';
     const chunks = s.split(String.fromCharCode(10));
     for (const ch of chunks) {
@@ -2340,8 +2357,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v78';
-const APP_VERSION = 78;
+const BUILD = 'lawcases-v79';
+const APP_VERSION = 79;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
