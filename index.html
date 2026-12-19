@@ -191,7 +191,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .cal{border:0; background:transparent; padding:3px; display:grid; place-items:center; cursor:pointer; flex:0 0 auto}
 .cal:active{opacity:.6}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
-html, body{overscroll-behavior-y: contain}
+html, body{overscroll-behavior-y: none; overscroll-behavior-x: contain}
 .btns{display:flex; gap:8px; margin-top:10px}
 .btns button{flex:1; border:1px solid #e0d3da; background:#fff; border-radius:10px; padding:11px; font-size:13px; cursor:pointer}
 .btns.col{flex-direction:column}
@@ -1493,6 +1493,17 @@ function diagStep(tag) {
     el.style.display = 'block';
   } catch (e) {}
 }
+let __lcPtY = null;
+document.addEventListener('touchstart', function (e) {
+  __lcPtY = (e.touches && e.touches.length === 1) ? e.touches[0].clientY : null;
+}, { passive: true });
+document.addEventListener('touchmove', function (e) {
+  if (__lcPtY == null || !e.touches || e.touches.length !== 1) return;
+  const dy = e.touches[0].clientY - __lcPtY;
+  const y = window.scrollY || document.documentElement.scrollTop || 0;
+  if (y <= 0 && dy > 8 && e.cancelable) { e.preventDefault(); }
+}, { passive: false });
+document.addEventListener('touchend', function () { __lcPtY = null; }, { passive: true });
 function pinScroll(y) {
   if (y == null) return;
   const back = function () { if (Math.abs((window.scrollY || 0) - y) > 4) { try { window.scrollTo(0, y); } catch (e) {} } };
@@ -2458,8 +2469,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v94';
-const APP_VERSION = 94;
+const BUILD = 'lawcases-v95';
+const APP_VERSION = 95;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
