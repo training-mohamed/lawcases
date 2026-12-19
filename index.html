@@ -89,8 +89,9 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .head .box{order:2; width:100%; box-sizing:border-box}
 #sheet{display:flex; flex-direction:column}
 #sheet > .sheetbar{order:1}
-#sheet > .sheet{order:2}
-#sheet > .btns{order:3}
+#sheet > .delrow{order:2}
+#sheet > .sheet{order:3}
+#sheet > .btns{order:4}
 .box{flex:1; min-width:0; border:1.5px solid #2b2b2b; border-radius:12px; padding:4px 10px 6px}
 .f{display:flex; align-items:baseline; gap:6px; border-bottom:1px solid var(--line); padding:3px 0}
 .f:last-child{border-bottom:0}
@@ -2454,8 +2455,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v92';
-const APP_VERSION = 92;
+const BUILD = 'lawcases-v93';
+const APP_VERSION = 93;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
