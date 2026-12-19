@@ -1460,7 +1460,7 @@ function diagStep(tag) {
     const el = document.getElementById('scrollDiag');
     if (!el) return;
     window.__lcDiag = window.__lcDiag || [];
-    window.__lcDiag.push(tag + ':' + Math.round(window.scrollY || 0));
+    window.__lcDiag.push(tag + ':' + Math.round(window.scrollY || 0) + '/' + history.length);
     if (window.__lcDiag.length > 6) window.__lcDiag.shift();
     el.textContent = window.__lcDiag.join('  |  ');
     el.style.display = 'block';
@@ -2393,8 +2393,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v82';
-const APP_VERSION = 82;
+const BUILD = 'lawcases-v83';
+const APP_VERSION = 83;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
@@ -3152,8 +3152,9 @@ function applyFs(v) {
   cases.forEach(c => { c.sessions = c.sessions || []; c.docs = c.docs || []; c.reminders = c.reminders || []; c.files = c.files || []; c.actions = c.actions || []; });
   cases.forEach(c => { if (syncCaseReminders(c)) { try { Store.put(c); } catch (e) {} } });
   try { history.replaceState({ lc: 0 }, ''); } catch (e) {}
-  renderHome();
-  try { restoreNav(); } catch (e) {}
+  let __restored = false;
+  try { __restored = restoreNav(); } catch (e) { __restored = false; }
+  if (!__restored) { renderHome(); }
   window.__lcReady = true;
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
@@ -3171,22 +3172,17 @@ function applyFs(v) {
     }).catch(e => console.warn('sw', e));
     let swSaid = false;
     let ccReloaded = false;
+    const SW_BOOT_AT = Date.now();
     navigator.serviceWorker.addEventListener('message', ev => {
       const d = ev.data || {};
       if (d.type !== 'sw-active') return;
       swSaid = true;
       if (d.ver && d.ver !== BUILD) {
         try { if (sessionStorage.getItem('lc.swVer') === d.ver) return; sessionStorage.setItem('lc.swVer', d.ver); } catch (e) {}
-        location.reload();
+        if ((Date.now() - SW_BOOT_AT) > 20000) { try { location.reload(); } catch (e) {} }
       }
     });
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      setTimeout(() => {
-        if (swSaid || ccReloaded) return;
-        ccReloaded = true;
-        location.reload();
-      }, 1500);
-    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { ccReloaded = true; });
   }
 })();
 </script>
