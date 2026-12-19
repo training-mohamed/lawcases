@@ -505,6 +505,7 @@ function decorateDates(root) {
     inp.parentNode.insertBefore(wrap, inp);
     wrap.appendChild(inp);
     inp.classList.add('dtnative');
+    inp.setAttribute('tabindex', '-1');
     const lab = document.createElement('input');
     lab.type = 'text'; lab.className = 'dtv'; lab.placeholder = 'يوم/شهر/سنة';
     lab.setAttribute('inputmode', 'numeric'); lab.setAttribute('autocomplete', 'off');
@@ -802,7 +803,7 @@ function renderSessions() {
     d.addEventListener('input', e => {
       const f = e.target.dataset.f; if (!f) return;
       s[f] = e.target.value; autoGrow(e.target);
-      if (f === 'date') { syncSessionReminder(c, s); saveNow(); renderCaseRems(); renderHome(); }
+      if (f === 'date') { keepScroll(function () { syncSessionReminder(c, s); saveNow(); renderCaseRems(); renderHome(); }); }
       else saveSoon();
     });
     d.querySelector('[data-act="calSess"]').addEventListener('click', () => {
@@ -1059,7 +1060,7 @@ function renderActions() {
     d.addEventListener('input', e => {
       const f = e.target.dataset.f; if (!f) return;
       a[f] = e.target.value;
-      if (f === 'date' || f === 'name') { syncActionReminder(c, a); saveNow(); renderCaseRems(); renderHome(); }
+      if (f === 'date' || f === 'name') { keepScroll(function () { syncActionReminder(c, a); saveNow(); renderCaseRems(); renderHome(); }); }
       else saveSoon();
     });
     d.querySelector('[data-act="calAct"]').addEventListener('click', () => {
@@ -1429,7 +1430,17 @@ const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" str
 
 /* ---------- in-app date picker (dd/mm/yyyy, never the phone's) ---------- */
 let dpEl = null;
-function dpClose() { if (dpEl) { try { dpEl.remove(); } catch (e) {} dpEl = null; } }
+let dpKeepY = null;
+function keepScroll(fn) {
+  const y = Math.round(window.scrollY || 0);
+  try { fn(); } finally {
+    const back = function () { if (Math.abs((window.scrollY || 0) - y) > 4) { try { window.scrollTo(0, y); } catch (e) {} } };
+    back();
+    requestAnimationFrame(back);
+    setTimeout(back, 90);
+  }
+}
+function dpClose() { if (dpEl) { try { dpEl.remove(); } catch (e) {} dpEl = null; } const y = dpKeepY; if (y != null && Math.abs((window.scrollY || 0) - y) > 40) { try { window.scrollTo(0, y); } catch (e) {} } }
 function dpFmt(raw) {
   const ar = '٠١٢٣٤٥٦٧٨٩', en = '0123456789';
   let s = '';
@@ -1626,6 +1637,7 @@ function dpOpen(inp, anchor) {
   }
   place();
   const keepY = Math.round(window.scrollY || 0);
+  dpKeepY = keepY;
   function holdScroll() {
     if (Math.abs((window.scrollY || 0) - keepY) > 40) { try { window.scrollTo(0, keepY); } catch (e) {} }
   }
@@ -2323,8 +2335,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v76';
-const APP_VERSION = 76;
+const BUILD = 'lawcases-v77';
+const APP_VERSION = 77;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
