@@ -247,6 +247,9 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
 .srow .s3{font-size:11px; color:var(--pink-d); margin-top:3px}
 .srem{margin-top:8px; border:1px solid var(--pink-rule); background:var(--pink-wash); color:var(--pink-d); border-radius:9px; padding:7px 10px; font-size:12px; cursor:pointer}
 .srem.on{background:var(--pink); border-color:var(--pink); color:#fff}
+#docs{display:block}
+.docrow{width:100%}
+.docnote{width:100% !important}
 </style>
 </head>
 <body>
@@ -1784,8 +1787,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v62';
-const APP_VERSION = 62;
+const BUILD = 'lawcases-v63';
+const APP_VERSION = 63;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
