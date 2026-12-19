@@ -1,4 +1,4 @@
-const CACHE = 'lawcases-v61';
+const CACHE = 'lawcases-v62';
 const ASSETS = ['./', './index.html', './privacy.html', './manifest.webmanifest', './icon192.png', './icon512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
