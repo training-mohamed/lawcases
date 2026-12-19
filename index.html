@@ -140,6 +140,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
+.buildline{text-align:center; font-size:11px; color:#9a9a9a; padding:16px 0 92px; letter-spacing:.3px}
 .rollrow{display:flex; align-items:center; gap:8px; margin:2px 0 10px}
 .rolllbl{margin:0; flex:0 0 auto}
 .rollin{flex:1; min-width:0; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; font-size:13px; background:#fff; outline:none}
@@ -298,6 +299,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="empty" id="empty" hidden>
     مفيش ملفات لسه.<br>دوس على <b>+</b> تحت عشان تضيف أول قضية.
   </div>
+  <div class="buildline" id="buildLine"></div>
   <button class="fab" id="fab" aria-label="إضافة قضية">+</button>
 </section>
 
@@ -1903,18 +1905,21 @@ function pdfJpegFromCanvas(cv) {
 }
 function pdfEscName(s) { return String(s || 'file').split('(').join('').split(')').join('').split(String.fromCharCode(10)).join(' '); }
 function pdfNodeShot(el, css, scale) {
-  const w = Math.ceil(el.offsetWidth), h = Math.ceil(el.offsetHeight);
+  const pad = 24;
+  const w = Math.ceil(Math.max(el.offsetWidth || 0, el.scrollWidth || 0));
+  const h = Math.ceil(Math.max(el.offsetHeight || 0, el.scrollHeight || 0));
   if (!w || !h) return Promise.resolve(null);
+  const tw = w + pad * 2, th = h + pad * 2;
   const clone = el.cloneNode(true);
-  clone.style.position = 'static'; clone.style.left = 'auto'; clone.style.top = 'auto'; clone.style.margin = '0';
-  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;background:#fff;direction:rtl">' + (css ? '<style>' + css.split('<').join('&lt;') + '</style>' : '') + clone.outerHTML + '</div>';
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="' + w + '" height="' + h + '">' + html + '</foreignObject></svg>';
+  clone.style.position = 'static'; clone.style.left = 'auto'; clone.style.top = 'auto'; clone.style.margin = '0'; clone.style.float = 'none';
+  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + tw + 'px;height:' + th + 'px;background:#fff;direction:rtl;padding:' + pad + 'px;box-sizing:border-box">' + (css ? '<style>' + css.split('<').join('&lt;') + '</style>' : '') + clone.outerHTML + '</div>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + tw + '" height="' + th + '"><foreignObject x="0" y="0" width="' + tw + '" height="' + th + '">' + html + '</foreignObject></svg>';
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   return new Promise(function (res) {
     const im = new Image();
     im.onload = function () {
       const cv = document.createElement('canvas');
-      cv.width = w * (scale || 2); cv.height = h * (scale || 2);
+      cv.width = tw * (scale || 2); cv.height = th * (scale || 2);
       const cc = cv.getContext('2d');
       cc.fillStyle = '#ffffff'; cc.fillRect(0, 0, cv.width, cv.height);
       cc.drawImage(im, 0, 0, cv.width, cv.height);
@@ -2374,8 +2379,9 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v80';
-const APP_VERSION = 80;
+const BUILD = 'lawcases-v81';
+const APP_VERSION = 81;
+try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
