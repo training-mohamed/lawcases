@@ -76,7 +76,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .sheetbar .back{border:1px solid #e0d3da; background:#fff; border-radius:10px; padding:9px 12px; font-size:13px; cursor:pointer}
 .sheetbar .sp{flex:1}
 .danger{color:#b00020; border-color:#f0c9d2 !important}
-.savebtn{border:0; background:var(--pink); color:#fff; border-radius:10px; padding:10px 16px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(227,18,126,.28)}
+.savebtn{border:0; background:#1e8e3e; color:#fff; border-radius:10px; padding:10px 16px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(30,142,62,.28); margin-inline-start:0; margin-inline-end:6px; flex:0 0 auto}
 .savebtn:active{opacity:.85}
 .saverow{display:flex; justify-content:flex-end; margin:14px 14px 4px}
 .delrow{display:flex; margin:22px 14px 46px}
@@ -92,7 +92,6 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 #sheet{display:flex; flex-direction:column}
 #sheet > .sheetbar{order:1}
 #sheet > .sheet{order:2}
-#sheet > .saverow{order:3}
 #sheet > .btns{order:4}
 #sheet > .delrow{order:5}
 .box{flex:1; min-width:0; border:1.5px solid #2b2b2b; border-radius:12px; padding:4px 10px 6px}
@@ -326,8 +325,8 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="sheetbar">
     <button class="back" id="back">› كل الملفات</button>
     <div class="sp"></div>
+    <button class="savebtn" id="saveData">حفظ البيانات</button>
   </div>
-  <div class="saverow"><button class="savebtn" id="saveData">حفظ البيانات</button></div>
   <div class="delrow"><button class="dangerbtn" id="delCase">حذف الملف</button></div>
   <div class="btns col" style="margin:10px 14px 26px">
     <button id="casePdfShare">مشاركة الملف PDF</button>
@@ -2479,8 +2478,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v96';
-const APP_VERSION = 96;
+const BUILD = 'lawcases-v97';
+const APP_VERSION = 97;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
