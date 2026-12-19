@@ -1803,6 +1803,161 @@ function pdfAssemble(imgs, files) {
   add('trailer' + NL + '<< /Size ' + size + ' /Root 1 0 R >>' + NL + 'startxref' + NL + xrefStart + NL + '%%EOF' + NL);
   return new Blob(parts, { type: 'application/pdf' });
 }
+function pdfInfoPage(title, lines) {
+  const W = 1240, H = 1754, M = 90;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#B00A60'; ctx.font = '700 46px Tahoma, Arial, sans-serif';
+  ctx.fillText(title, W - M, M);
+  let y = M + 100;
+  ctx.fillStyle = '#151515'; ctx.font = '400 34px Tahoma, Arial, sans-serif';
+  for (const ln of lines) {
+    for (const w of pdfLines(ctx, ln, W - 2 * M)) { if (y + 50 > H - M) break; ctx.fillText(w, W - M, y); y += 52; }
+  }
+  return pdfJpegFromCanvas(cv);
+}
+function pdfTextPages(title, text) {
+  const W = 1240, H = 1754, M = 80;
+  const pages = [];
+  let cv = null, ctx = null, y = 0;
+  function np() {
+    cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    pages.push(cv); y = M;
+  }
+  np();
+  ctx.fillStyle = '#B00A60'; ctx.font = '700 40px Tahoma, Arial, sans-serif';
+  ctx.fillText(title, W - M, y); y += 80;
+  ctx.fillStyle = '#151515'; ctx.font = '400 30px Tahoma, Arial, sans-serif';
+  const paras = String(text || '').split(String.fromCharCode(10));
+  for (const p of paras) {
+    const ls = pdfLines(ctx, p, W - 2 * M);
+    for (const ln of ls) {
+      if (y + 46 > H - M) { np(); ctx.fillStyle = '#151515'; ctx.font = '400 30px Tahoma, Arial, sans-serif'; }
+      ctx.fillText(ln, W - M, y); y += 46;
+    }
+  }
+  return pages;
+}
+function pdfLoadScript(src) {
+  return new Promise(function (res, rej) {
+    const have = document.querySelector('script[data-lc="' + src + '"]');
+    if (have) { res(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.setAttribute('data-lc', src);
+    s.onload = function () { res(); };
+    s.onerror = function () { rej(new Error('script')); };
+    document.head.appendChild(s);
+  });
+}
+async function pdfDocPages(dataUrl) {
+  await pdfLoadScript('./pdf.min.js');
+  const lib = window.pdfjsLib;
+  if (!lib) return null;
+  try { lib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js'; } catch (e) {}
+  const bytes = pdfDataBytes(dataUrl);
+  const doc = await lib.getDocument({ data: bytes }).promise;
+  const out = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const v1 = page.getViewport({ scale: 1 });
+    const sc = Math.min(2.2, 1500 / v1.width);
+    const vp = page.getViewport({ scale: sc });
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push(pdfJpegFromCanvas(cv));
+  }
+  return out;
+}
+async function pdfZipText(dataUrl, wanted) {
+  const bytes = pdfDataBytes(dataUrl);
+  const dv = new DataView(bytes.buffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= 0 && i > bytes.length - 66000; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd === -1) return null;
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const found = {};
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const nlen = dv.getUint16(off + 28, true);
+    const elen = dv.getUint16(off + 30, true);
+    const clen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(off + 46, off + 46 + nlen));
+    if (wanted.indexOf(name) !== -1) found[name] = { method: method, csize: csize, lho: lho };
+    off += 46 + nlen + elen + clen;
+  }
+  const res = {};
+  for (const name of Object.keys(found)) {
+    const e = found[name];
+    const nlen = dv.getUint16(e.lho + 26, true);
+    const elen = dv.getUint16(e.lho + 28, true);
+    const start = e.lho + 30 + nlen + elen;
+    const raw = bytes.subarray(start, start + e.csize);
+    let out = null;
+    if (e.method === 0) out = new TextDecoder().decode(raw);
+    else if (typeof DecompressionStream !== 'undefined') {
+      try {
+        const ds = new DecompressionStream('deflate-raw');
+        const stream = new Blob([raw]).stream().pipeThrough(ds);
+        const buf = await new Response(stream).arrayBuffer();
+        out = new TextDecoder().decode(new Uint8Array(buf));
+      } catch (err) { out = null; }
+    }
+    res[name] = out;
+  }
+  return res;
+}
+function pdfXmlText(xml) {
+  if (!xml) return '';
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const ps = doc.getElementsByTagName('w:p');
+  const out = [];
+  for (const p of ps) {
+    let line = '';
+    for (const node of p.getElementsByTagName('w:t')) line += node.textContent || '';
+    out.push(line);
+  }
+  return out.join(String.fromCharCode(10));
+}
+function pdfSheetText(sharedXml, sheetXml) {
+  const shared = [];
+  if (sharedXml) {
+    const d = new DOMParser().parseFromString(sharedXml, 'application/xml');
+    for (const si of d.getElementsByTagName('si')) {
+      let s = '';
+      for (const tt of si.getElementsByTagName('t')) s += tt.textContent || '';
+      shared.push(s);
+    }
+  }
+  if (!sheetXml) return '';
+  const d2 = new DOMParser().parseFromString(sheetXml, 'application/xml');
+  const lines = [];
+  for (const row of d2.getElementsByTagName('row')) {
+    const cells = [];
+    for (const c of row.getElementsByTagName('c')) {
+      const v = c.getElementsByTagName('v')[0];
+      const ty = c.getAttribute('t');
+      let val = v ? v.textContent : '';
+      if (ty === 's') val = shared[Number(val)] || '';
+      if (val) cells.push(val);
+    }
+    if (cells.length) lines.push(cells.join(' | '));
+  }
+  return lines.join(String.fromCharCode(10));
+}
 function pdfDataBytes(data) {
   const b = atob(String(data || '').split(',')[1] || '');
   const bytes = new Uint8Array(b.length);
@@ -1824,13 +1979,73 @@ async function pdfBuildCase(c) {
   }
   const att = [];
   for (const f of (c.files || [])) {
-    if (!f || !f.data) continue;
+    if (!f) continue;
+    const nm = f.name || 'مستند';
+    const ty = String(f.type || '');
+    const lower = nm.toLowerCase();
+    if (!f.data) {
+      imgs.push(pdfInfoPage('مستند: ' + nm, ['الملف ده مش محفوظ جوه التطبيق، فمش متضمن في الـ PDF.', 'الحجم: ' + fileSize(f.size || 0)]));
+      continue;
+    }
     if (pdfFileIsImage(f)) {
-      const im = await pdfPhotoImage({ data: f.data, note: 'مستند: ' + (f.name || '') });
+      imgs.push(pdfInfoPage('صورة مستند: ' + nm, ['الصورة دي متضمنة في الصفحة اللي بعدها.']));
+      const im = await pdfPhotoImage({ data: f.data, note: nm });
       if (im) imgs.push(im);
       continue;
     }
-    try { att.push({ name: f.name || 'document', mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
+    if (ty.indexOf('pdf') !== -1 || lower.indexOf('.pdf') !== -1) {
+      let pages = null;
+      try { pages = await pdfDocPages(f.data); } catch (e) { pages = null; }
+      if (pages && pages.length) {
+        imgs.push(pdfInfoPage('مستند PDF: ' + nm, ['صفحات الملف الأصلي متضمنة بعد الصفحة دي (' + pages.length + ' صفحة).', 'الحجم: ' + fileSize(f.size || 0)]));
+        for (const p of pages) imgs.push(p);
+        continue;
+      }
+      try { att.push({ name: nm, mime: f.type || 'application/pdf', bytes: pdfDataBytes(f.data) }); } catch (e) {}
+      imgs.push(pdfInfoPage('مستند PDF: ' + nm, ['مقدرتش أعرض صفحات الملف ده جوه الـ PDF.', 'أصل الملف متضمن كمرفق جوه الملف نفسه، وتقدر تفتحه من التطبيق.', 'الحجم: ' + fileSize(f.size || 0)]));
+      continue;
+    }
+    if (lower.indexOf('.docx') !== -1) {
+      let txt = null;
+      try {
+        const z = await pdfZipText(f.data, ['word/document.xml']);
+        txt = z ? pdfXmlText(z['word/document.xml']) : null;
+      } catch (e) { txt = null; }
+      if (txt && txt.trim()) {
+        imgs.push(pdfInfoPage('مستند Word: ' + nm, ['نص المستند متضمن في الصفحات اللي بعده.', 'الحجم: ' + fileSize(f.size || 0)]));
+        for (const p of pdfTextPages(nm, txt)) imgs.push(p);
+        continue;
+      }
+      try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
+      imgs.push(pdfInfoPage('مستند Word: ' + nm, ['مقدرتش أقرا نص الملف ده.', 'أصل الملف متضمن كمرفق جوه الـ PDF.', 'الحجم: ' + fileSize(f.size || 0)]));
+      continue;
+    }
+    if (lower.indexOf('.xlsx') !== -1) {
+      let txt = null;
+      try {
+        const z = await pdfZipText(f.data, ['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml']);
+        txt = z ? pdfSheetText(z['xl/sharedStrings.xml'], z['xl/worksheets/sheet1.xml']) : null;
+      } catch (e) { txt = null; }
+      if (txt && txt.trim()) {
+        imgs.push(pdfInfoPage('ملف Excel: ' + nm, ['خلايا الشيت متضمنة كجدول نصي في الصفحات اللي بعده.', 'الحجم: ' + fileSize(f.size || 0)]));
+        for (const p of pdfTextPages(nm, txt)) imgs.push(p);
+        continue;
+      }
+      try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
+      imgs.push(pdfInfoPage('ملف Excel: ' + nm, ['مقدرتش أقرا خلايا الملف ده.', 'أصل الملف متضمن كمرفق جوه الـ PDF.', 'الحجم: ' + fileSize(f.size || 0)]));
+      continue;
+    }
+    if (ty.indexOf('text/') === 0 || lower.indexOf('.txt') !== -1) {
+      let txt = '';
+      try { txt = new TextDecoder().decode(pdfDataBytes(f.data)); } catch (e) { txt = ''; }
+      if (txt.trim()) {
+        imgs.push(pdfInfoPage('مستند نصي: ' + nm, ['النص متضمن في الصفحات اللي بعده.', 'الحجم: ' + fileSize(f.size || 0)]));
+        for (const p of pdfTextPages(nm, txt)) imgs.push(p);
+        continue;
+      }
+    }
+    try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
+    imgs.push(pdfInfoPage('مستند: ' + nm, ['نوع الملف ده مش بيتعرض جوه الـ PDF.', 'أصل الملف متضمن كمرفق جوه الملف نفسه، وتقدر تفتحه من التطبيق.', 'الحجم: ' + fileSize(f.size || 0)]));
   }
   return pdfAssemble(imgs, att);
 }
@@ -1869,8 +2084,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v67';
-const APP_VERSION = 67;
+const BUILD = 'lawcases-v68';
+const APP_VERSION = 68;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
