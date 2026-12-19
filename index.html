@@ -1691,23 +1691,41 @@ async function pdfPhotoImage(p) {
     for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
     if (bytes.length > 100) return { bytes: bytes, w: img.width, h: img.height };
   }
-  const W = Math.max(img.width, 1240);
-  const noteH = note ? Math.round(Math.max(150, W * 0.10)) : 0;
-  const H = Math.round(img.height * (W / img.width)) + noteH;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-  const ph = Math.round(img.height * (W / img.width));
-  ctx.drawImage(img, 0, 0, W, ph);
-  if (note) {
-    ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-    ctx.fillStyle = '#151515';
-    const fs = Math.max(22, Math.round(W * 0.026));
-    ctx.font = '400 ' + fs + 'px Tahoma, Arial, sans-serif';
-    let y2 = ph + Math.round(fs * 0.7);
-    for (const line of pdfLines(ctx, note, W - 80)) { ctx.fillText(line, W - 40, y2); y2 += Math.round(fs * 1.5); }
+  function compose(W) {
+    const noteH = note ? Math.round(Math.max(150, W * 0.10)) : 0;
+    const ph = Math.round(img.height * (W / img.width));
+    const H = ph + noteH;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, 0, 0, W, ph);
+    if (note) {
+      ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#151515';
+      const fs = Math.max(22, Math.round(W * 0.026));
+      ctx.font = '400 ' + fs + 'px Tahoma, Arial, sans-serif';
+      let y2 = ph + Math.round(fs * 0.7);
+      for (const line of pdfLines(ctx, note, W - 80)) { ctx.fillText(line, W - 40, y2); y2 += Math.round(fs * 1.5); }
+    }
+    return pdfJpegFromCanvas(cv);
   }
-  return pdfJpegFromCanvas(cv);
+  let startW = Math.max(1000, Math.min(img.width, 2000));
+  const estH = img.height * (startW / img.width) + (note ? startW * 0.10 : 0);
+  if (estH > 3000) { startW = Math.max(900, Math.round(startW * (3000 / estH))); }
+  let out = null;
+  const tries = [startW, Math.round(startW * 0.65), Math.round(startW * 0.45)];
+  for (const w of tries) {
+    try {
+      const r = compose(w);
+      if (r && r.bytes && r.bytes.length > 5000) { out = r; break; }
+      if (r && r.bytes && r.bytes.length > 0 && !out) { out = r; }
+    } catch (e) {}
+  }
+  if (out && out.bytes && out.bytes.length > 100) return out;
+  const fb = atob(data.split(',')[1] || '');
+  const fbytes = new Uint8Array(fb.length);
+  for (let i = 0; i < fb.length; i++) fbytes[i] = fb.charCodeAt(i);
+  return { bytes: fbytes, w: img.width, h: img.height };
 }
 function pdfJpegFromCanvas(cv) {
   const url = cv.toDataURL('image/jpeg', 0.8);
@@ -1841,8 +1859,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v65';
-const APP_VERSION = 65;
+const BUILD = 'lawcases-v66';
+const APP_VERSION = 66;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
