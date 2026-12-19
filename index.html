@@ -548,7 +548,15 @@ function decorateDates(root) {
     lab.addEventListener('blur', commit);
     lab.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); lab.blur(); } });
     ico.style.pointerEvents = 'auto'; ico.style.cursor = 'pointer';
-    ico.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); dpOpen(inp, ico); });
+    let openedAt = 0;
+    ['pointerdown', 'touchstart'].forEach(function (ty) {
+      ico.addEventListener(ty, function (ev) { ev.preventDefault(); ev.stopPropagation(); openedAt = Date.now(); dpOpen(inp, ico); }, { passive: false });
+    });
+    ico.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+    ico.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (Date.now() - openedAt > 600) { dpOpen(inp, ico); }
+    });
     sync();
   });
 }
@@ -1600,13 +1608,30 @@ function dpOpen(inp, anchor) {
   const safeLeft = cm + 4;
   const maxW = Math.max(220, window.innerWidth - safeLeft - 12);
   el.style.width = Math.min(340, maxW) + 'px';
-  const r = anchor.getBoundingClientRect();
-  const w = el.offsetWidth, h = el.offsetHeight;
-  let left = Math.max(safeLeft, Math.min(window.innerWidth - w - 8, r.right - w));
-  let top = r.bottom + 6;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-  el.style.left = left + 'px';
-  el.style.top = top + 'px';
+  function place() {
+    const r = anchor.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let left = Math.max(safeLeft, Math.min(vw - w - 8, r.right - w));
+    let top = r.bottom + 6;
+    if (top + h > vh - 8) top = r.top - h - 6;
+    if (top < 8) top = 8;
+    if (top + h > vh - 8) {
+      el.style.maxHeight = Math.max(200, vh - 16) + 'px';
+      el.style.overflowY = 'auto';
+      top = 8;
+    }
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+  }
+  place();
+  const keepY = Math.round(window.scrollY || 0);
+  function holdScroll() {
+    if (Math.abs((window.scrollY || 0) - keepY) > 40) { try { window.scrollTo(0, keepY); } catch (e) {} }
+  }
+  requestAnimationFrame(function () { place(); holdScroll(); });
+  setTimeout(function () { place(); holdScroll(); }, 120);
+  setTimeout(holdScroll, 340);
 }
 document.addEventListener('click', function (e) {
   if (!dpEl) return;
@@ -2298,8 +2323,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v74';
-const APP_VERSION = 74;
+const BUILD = 'lawcases-v75';
+const APP_VERSION = 75;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
