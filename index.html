@@ -76,6 +76,13 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .sheetbar .back{border:1px solid #e0d3da; background:#fff; border-radius:10px; padding:9px 12px; font-size:13px; cursor:pointer}
 .sheetbar .sp{flex:1}
 .danger{color:#b00020; border-color:#f0c9d2 !important}
+.savebtn{border:0; background:var(--pink); color:#fff; border-radius:10px; padding:10px 16px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(227,18,126,.28)}
+.savebtn:active{opacity:.85}
+.delrow{margin-top:2cm; display:flex; justify-content:flex-end; margin-bottom:4px}
+.dangerbtn{border:0; background:#b00020; color:#fff; border-radius:10px; padding:10px 16px; font-size:13px; font-weight:700; cursor:pointer}
+.dangerbtn:active{opacity:.85}
+.savetoast{position:fixed; left:50%; bottom:86px; transform:translateX(-50%); background:#151515; color:#fff; padding:10px 18px; border-radius:22px; font-size:13px; z-index:700; opacity:0; pointer-events:none; transition:opacity .18s}
+.savetoast.on{opacity:1}
 .sheet{position:relative}
 .head{display:flex; flex-direction:column; align-items:stretch; gap:10px; margin-bottom:10px}
 .head .logo{order:1; align-self:center}
@@ -180,6 +187,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .cal{border:0; background:transparent; padding:3px; display:grid; place-items:center; cursor:pointer; flex:0 0 auto}
 .cal:active{opacity:.6}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
+html, body{overscroll-behavior-y: contain}
 .btns{display:flex; gap:8px; margin-top:10px}
 .btns button{flex:1; border:1px solid #e0d3da; background:#fff; border-radius:10px; padding:11px; font-size:13px; cursor:pointer}
 .btns.col{flex-direction:column}
@@ -305,6 +313,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="buildline" id="buildLine"></div>
   <div class="scrolldiag" id="scrollDiag"></div>
   <div class="pdfprog" id="pdfProg"></div>
+  <div class="savetoast" id="saveToast">اتحفظت بيانات الملف</div>
   <button class="fab" id="fab" aria-label="إضافة قضية">+</button>
 </section>
 
@@ -312,8 +321,9 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   <div class="sheetbar">
     <button class="back" id="back">› كل الملفات</button>
     <div class="sp"></div>
-    <button class="back danger" id="delCase">حذف الملف</button>
+    <button class="savebtn" id="saveData">حفظ البيانات</button>
   </div>
+  <div class="delrow"><button class="dangerbtn" id="delCase">حذف الملف</button></div>
   <div class="btns col" style="margin:10px 14px 26px">
     <button id="casePdfShare">مشاركة الملف PDF</button>
     <button id="casePdfSave">حفظ الملف على الجهاز</button>
@@ -2433,12 +2443,19 @@ $('#caseCalAll').addEventListener('click', function () {
   downloadICS('مواعيد-' + (c.caseNumber || 'قضية') + '-' + fmtFile(todayISO()) + '.ics', evs);
   alert('نزل ملف فيه ' + evs.length + ' موعد. افتحه ← «إضافة إلى التقويم» وهيتحطوا كلهم مرة واحدة، وكل موعد معاه تنبيه قبلها بيوم.');
 });
+$('#saveData').addEventListener('click', function () {
+  const c = cur(); if (!c) return;
+  try { saveNow(); } catch (e) {}
+  try { Store.put(c); } catch (e) {}
+  const el = document.getElementById('saveToast');
+  if (el) { el.classList.add('on'); clearTimeout(window.__saveT); window.__saveT = setTimeout(function () { el.classList.remove('on'); }, 1800); }
+});
 $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); });
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v91';
-const APP_VERSION = 91;
+const BUILD = 'lawcases-v92';
+const APP_VERSION = 92;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
@@ -3068,6 +3085,8 @@ const FR = [
   ['جلسة', 'Session'],
   [' ملف', ' file(s)'],
   [' من ', ' of '],
+  ['حفظ البيانات', 'Save data'],
+  ['اتحفظت بيانات الملف', 'Case saved'],
   ['ما تم فيها من دفاع', 'What was argued'],
   ['اكتب اللي حصل في الجلسة', 'What happened in the session'],
   ['القرار', 'Decision'],
