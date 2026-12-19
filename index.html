@@ -1485,12 +1485,14 @@ function dpOpen(inp, anchor) {
     if (tin && tin.value !== typed) tin.value = typed;
     const big = el.querySelector('.dpbigv');
     if (big) { big.textContent = typed || 'يوم/شهر/سنة'; big.className = 'dpbigv' + (typed ? '' : ' empty'); }
+    const dg = String(typed || '').replace(/\D/g, '');
+    const full = dg.length === 8 && !!parseD(typed);
     const ok = el.querySelector('.dpok');
-    if (ok) ok.disabled = !(typed && parseD(typed));
+    if (ok) ok.disabled = !full;
     const err = el.querySelector('.dperr');
     if (err) {
-      if (!typed) err.hidden = true;
-      else if (!parseD(typed)) { err.textContent = 'التاريخ مش صح. اكتبه يوم/شهر/سنة — مثال 22/12/2026'; err.hidden = false; }
+      if (dg.length < 8) err.hidden = true;
+      else if (!full) { err.textContent = 'التاريخ مش صح. اكتبه يوم/شهر/سنة — مثال 22/12/2026'; err.hidden = false; }
       else err.hidden = true;
     }
   }
@@ -1507,6 +1509,8 @@ function dpOpen(inp, anchor) {
         g.querySelectorAll('[data-d]').forEach(function (x) { x.classList.toggle('sel', Number(x.dataset.d) === sel); });
       });
     });
+    if (g._sw) return;
+    g._sw = true;
     let sx = 0, sy = 0, moved = false;
     g.addEventListener('touchstart', function (ev) {
       if (!ev.touches || ev.touches.length !== 1) return;
@@ -1561,7 +1565,7 @@ function dpOpen(inp, anchor) {
       const pos = dpPlace(f, before);
       try { tin.setSelectionRange(pos, pos); } catch (e) {}
       const iso = parseD(typed);
-      if (iso) {
+      if (iso && String(typed).replace(/\D/g, '').length === 8) {
         const pp = iso.split('-');
         y = Number(pp[0]); m = Number(pp[1]); sel = Number(pp[2]);
       } else { sel = 0; }
@@ -2161,8 +2165,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v70';
-const APP_VERSION = 70;
+const BUILD = 'lawcases-v71';
+const APP_VERSION = 71;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
