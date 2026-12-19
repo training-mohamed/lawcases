@@ -2364,7 +2364,8 @@ async function pdfBuildCase(c, onProgress) {
       let pages = null;
       try { pages = await pdfDocxPages(f.data); } catch (e) { pages = null; }
       if (pages && pages.length) {
-        imgs.push(pdfInfoPage('مستند Word: ' + nm, ['الملف معروض هنا كصور من صفحاته زي ما بيظهر في Word (' + pages.length + ' صفحة).', 'الحجم: ' + fileSize(f.size || 0)]));
+        try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
+        imgs.push(pdfInfoPage('مستند Word: ' + nm, ['الصفحات اللي بعد دي عرض للمستند زي ما بيظهر في Word (' + pages.length + ' صفحة).', 'الترويسة والمربعات النصية والأشكال ممكن متكونش ظاهرة في العرض ده.', 'أصل الملف مرفق جوه الـ PDF عشان يفضل معاك بالشكل الأصلي.', 'الحجم: ' + fileSize(f.size || 0)]));
         for (const p of pages) imgs.push(pdfPadImg(p, 0.88));
         continue;
       }
@@ -2436,8 +2437,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v89';
-const APP_VERSION = 89;
+const BUILD = 'lawcases-v90';
+const APP_VERSION = 90;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
