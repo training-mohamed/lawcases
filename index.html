@@ -1826,11 +1826,28 @@ function pdfJpegFromCanvas(cv) {
   return { bytes: bytes, w: cv.width, h: cv.height };
 }
 function pdfEscName(s) { return String(s || 'file').split('(').join('').split(')').join('').split(String.fromCharCode(10)).join(' '); }
-async function pdfHtmlToCanvas(el) {
-  await pdfLoadScript('./html2canvas.min.js');
-  if (!window.html2canvas) return null;
-  return await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
+function pdfNodeShot(el, css, scale) {
+  const w = Math.ceil(el.offsetWidth), h = Math.ceil(el.offsetHeight);
+  if (!w || !h) return Promise.resolve(null);
+  const clone = el.cloneNode(true);
+  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;background:#fff;direction:rtl">' + (css ? '<style>' + css.split('<').join('&lt;') + '</style>' : '') + clone.outerHTML + '</div>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="' + w + '" height="' + h + '">' + html + '</foreignObject></svg>';
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  return new Promise(function (res) {
+    const im = new Image();
+    im.onload = function () {
+      const cv = document.createElement('canvas');
+      cv.width = w * (scale || 2); cv.height = h * (scale || 2);
+      const cc = cv.getContext('2d');
+      cc.fillStyle = '#ffffff'; cc.fillRect(0, 0, cv.width, cv.height);
+      cc.drawImage(im, 0, 0, cv.width, cv.height);
+      res(cv);
+    };
+    im.onerror = function () { res(null); };
+    im.src = url;
+  });
 }
+function pdfHtmlToCanvas(el, css) { return pdfNodeShot(el, css || '', 2); }
 function pdfSlicePages(cv, ratio) {
   const out = [];
   const targetH = Math.round(cv.width * (ratio || 1.4142));
@@ -1860,6 +1877,7 @@ async function pdfDocxPages(dataUrl) {
   document.body.appendChild(holder);
   try {
     await lib.renderAsync(buf, holder, null, { className: 'docx', inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, useBase64URL: true, experimental: true });
+    const css = [].slice.call(holder.querySelectorAll('style')).map(function (s) { return s.textContent || ''; }).join(String.fromCharCode(10));
     let secs = [].slice.call(holder.querySelectorAll('section.docx'));
     if (!secs.length) {
       const wr = holder.querySelector('.docx-wrapper');
@@ -1869,7 +1887,7 @@ async function pdfDocxPages(dataUrl) {
     const out = [];
     for (const s of secs) {
       s.style.background = '#ffffff';
-      const cv = await pdfHtmlToCanvas(s);
+      const cv = await pdfHtmlToCanvas(s, css);
       if (!cv || cv.width < 40 || cv.height < 40) continue;
       if (cv.height > cv.width * 1.35) {
         for (const p of pdfSlicePages(cv, 1.4142)) out.push(p);
@@ -2279,8 +2297,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v72';
-const APP_VERSION = 72;
+const BUILD = 'lawcases-v73';
+const APP_VERSION = 73;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
