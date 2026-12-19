@@ -1935,6 +1935,7 @@ function pdfJpegFromCanvas(cv) {
   return { bytes: bytes, w: cv.width, h: cv.height };
 }
 function pdfEscName(s) { return String(s || 'file').split('(').join('').split(')').join('').split(String.fromCharCode(10)).join(' '); }
+function pdfPadImg(im, p) { try { if (im) im.pad = p; } catch (e) {} return im; }
 function pdfNodeShot(el, css, scale) {
   const pad = 24;
   const w = Math.ceil(Math.max(el.offsetWidth || 0, el.scrollWidth || 0));
@@ -2107,7 +2108,8 @@ function pdfAssemble(imgs, files) {
     const im = imgs[i];
     const pw = 595.28, ph = 841.89;
     off[pO(i)] = total; add(pO(i) + ' 0 obj' + NL + '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + gO(i) + ' 0 R >> >> /Contents ' + cO(i) + ' 0 R >>' + NL + 'endobj' + NL);
-    const sc = Math.min(pw / im.w, ph / im.h);
+    const pf = (im && im.pad) ? im.pad : 1;
+    const sc = Math.min(pw * pf / im.w, ph * pf / im.h);
     const dw = im.w * sc, dh = im.h * sc;
     const dx = (pw - dw) / 2, dy = (ph - dh) / 2;
     const content = 'q' + NL + dw + ' 0 0 ' + dh + ' ' + dx + ' ' + dy + ' cm' + NL + '/Im0 Do' + NL + 'Q' + NL;
@@ -2342,7 +2344,7 @@ async function pdfBuildCase(c) {
       try { pages = await pdfDocxPages(f.data); } catch (e) { pages = null; }
       if (pages && pages.length) {
         imgs.push(pdfInfoPage('مستند Word: ' + nm, ['الملف معروض هنا كصور من صفحاته زي ما بيظهر في Word (' + pages.length + ' صفحة).', 'الحجم: ' + fileSize(f.size || 0)]));
-        for (const p of pages) imgs.push(p);
+        for (const p of pages) imgs.push(pdfPadImg(p, 0.88));
         continue;
       }
       try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
@@ -2354,7 +2356,7 @@ async function pdfBuildCase(c) {
       try { spages = await pdfSheetPages(f.data); } catch (e) { spages = null; }
       if (spages && spages.length) {
         imgs.push(pdfInfoPage('ملف Excel: ' + nm, ['الشيت معروض هنا كجدول زي ما بيظهر في Excel (' + spages.length + ' صفحة).', 'الحجم: ' + fileSize(f.size || 0)]));
-        for (const p of spages) imgs.push(p);
+        for (const p of spages) imgs.push(pdfPadImg(p, 0.88));
         continue;
       }
       try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
@@ -2410,8 +2412,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v87';
-const APP_VERSION = 87;
+const BUILD = 'lawcases-v88';
+const APP_VERSION = 88;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
