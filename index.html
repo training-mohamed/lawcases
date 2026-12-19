@@ -1483,6 +1483,7 @@ function dpClose() {
   if (dpEl) { try { dpEl.remove(); } catch (e) {} dpEl = null; }
   if (y != null) pinScroll(y);
   diagStep('close');
+  dpKeepY = null;
 }
 function dpFmt(raw) {
   const ar = '٠١٢٣٤٥٦٧٨٩', en = '0123456789';
@@ -1500,6 +1501,7 @@ function dpPlace(f, n) {
   return Math.min(i, f.length);
 }
 function dpOpen(inp, anchor) {
+  dpKeepY = null;
   dpClose();
   const p0 = String(inp.value || '').split('-');
   const now = new Date();
@@ -2393,8 +2395,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v83';
-const APP_VERSION = 83;
+const BUILD = 'lawcases-v84';
+const APP_VERSION = 84;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
