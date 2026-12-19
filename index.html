@@ -778,6 +778,7 @@ function openCase(id) {
   renderSessions(); renderActions(); renderDocs(); renderFiles(); renderCaseRems(); decorateDates($('#sheet'));
   window.scrollTo(0, 0);
   saveNav();
+  assertSpareLater();
 }
 function autoGrow(t) { if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = Math.max(30, t.scrollHeight) + 'px'; } }
 
@@ -977,6 +978,12 @@ function paintDayList() {
 /* ---------- phone back button (Android) ---------- */
 let camFromSheet = false;
 function navPush() { try { if (!history.state || history.state.lc !== 'spare') { history.pushState({ lc: 'spare' }, ''); } } catch (e) {} }
+function ensureSpare() {
+  try {
+    if (navTop() && (!history.state || history.state.lc !== 'spare')) history.pushState({ lc: 'spare' }, '');
+  } catch (e) {}
+}
+function assertSpareLater() { setTimeout(ensureSpare, 60); setTimeout(ensureSpare, 260); setTimeout(ensureSpare, 900); }
 function navTop() {
   const cam = $('#camView'); if (cam && !cam.hidden) return 'cam';
   const dc = $('#docChoice'); if (dc && !dc.hidden) return 'docChoice';
@@ -1002,14 +1009,23 @@ function navBack() { navClose(); }
 window.addEventListener('popstate', () => {
   if (!window.__lcReady) return;
   const wasOpen = !!navTop();
-  if (!wasOpen) {
+  if (wasOpen) {
+    navClose();
+  } else {
     let pending = null;
     try { pending = sessionStorage.getItem(NAV_KEY); } catch (e) {}
-    if (pending && pending.indexOf('"v":"home"') === -1) { navPush(); }
-    return;
+    if (pending && pending.indexOf('"v":"home"') === -1) {
+      showView('#home');
+      renderHome();
+      try { sessionStorage.setItem(NAV_KEY, JSON.stringify({ v: 'home' })); } catch (e) {}
+    }
   }
-  navClose();
-  if (navTop()) { navPush(); }
+  if (navTop()) { navPush(); assertSpareLater(); }
+});
+window.addEventListener('pageshow', function (ev) {
+  if (!window.__lcReady) return;
+  if (ev && ev.persisted) { try { restoreNav(); } catch (e) {} }
+  assertSpareLater();
 });
 const NAV_KEY = 'lc.nav';
 let navSaveT = null;
@@ -1028,6 +1044,7 @@ function restoreNav() {
     const c = cases.find(x => x.id === st.caseId);
     if (!c) return false;
     openCase(c.id);
+    assertSpareLater();
     setTimeout(() => { try { window.scrollTo(0, st.y || 0); } catch (e) {} }, 150);
     return true;
   }
@@ -2357,8 +2374,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v79';
-const APP_VERSION = 79;
+const BUILD = 'lawcases-v80';
+const APP_VERSION = 80;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
