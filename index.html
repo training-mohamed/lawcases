@@ -981,7 +981,7 @@ function paintDayList() {
 }
 /* ---------- phone back button (Android) ---------- */
 let camFromSheet = false;
-function navPush() { try { if (!history.state || history.state.lc !== 'spare') { history.pushState({ lc: 'spare' }, ''); } } catch (e) {} }
+function navPush() { pushSentinel(); }
 function ensureSpare() {
   try {
     if (navTop() && (!history.state || history.state.lc !== 'spare')) history.pushState({ lc: 'spare' }, '');
@@ -1011,19 +1011,27 @@ function navClose() {
 }
 function navBack() { navClose(); }
 let lcAllowExit = false;
+let lcPopCount = 0;
+let lcLastBack = 0;
+function pushSentinel() { try { if (!history.state || history.state.lc !== 'spare') history.pushState({ lc: 'spare' }, ''); } catch (e) {} }
 window.addEventListener('popstate', function () {
-  if (lcAllowExit) { lcAllowExit = false; return; }
+  lcPopCount++;
+  if (lcAllowExit) { lcAllowExit = false; diagStep('popX'); return; }
   try { history.pushState({ lc: 'spare' }, ''); } catch (e) {}
-  if (!window.__lcReady) return;
+  if (!window.__lcReady) { diagStep('pop0'); return; }
   const wasOpen = !!navTop();
-  if (wasOpen) {
-    navClose();
-    if (navTop()) { assertSpareLater(); }
+  if (wasOpen) { navClose(); diagStep('pop1'); return; }
+  const now = Date.now();
+  if (now - lcLastBack < 1500) {
+    lcLastBack = 0;
+    lcAllowExit = true;
+    try { history.back(); } catch (e) { lcAllowExit = false; }
+    diagStep('pop3');
     return;
   }
+  lcLastBack = now;
   try { sessionStorage.setItem(NAV_KEY, JSON.stringify({ v: 'home' })); } catch (e) {}
-  lcAllowExit = true;
-  try { history.back(); } catch (e) { lcAllowExit = false; }
+  diagStep('pop2');
 });
 window.addEventListener('pageshow', function (ev) {
   if (!window.__lcReady) return;
@@ -1460,7 +1468,7 @@ function diagStep(tag) {
     const el = document.getElementById('scrollDiag');
     if (!el) return;
     window.__lcDiag = window.__lcDiag || [];
-    window.__lcDiag.push(tag + ':' + Math.round(window.scrollY || 0) + '/' + history.length);
+    window.__lcDiag.push(tag + ':' + Math.round(window.scrollY || 0) + '/' + history.length + '/' + (typeof lcPopCount === 'number' ? lcPopCount : 0));
     if (window.__lcDiag.length > 6) window.__lcDiag.shift();
     el.textContent = window.__lcDiag.join('  |  ');
     el.style.display = 'block';
@@ -2400,8 +2408,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v85';
-const APP_VERSION = 85;
+const BUILD = 'lawcases-v86';
+const APP_VERSION = 86;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
