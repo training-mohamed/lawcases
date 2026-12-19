@@ -140,6 +140,9 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt input.dtv{position:absolute; right:0; left:21px; width:calc(100% - 21px); border:0; background:transparent; font:inherit; font-size:12.5px; color:#151515; padding:0; outline:none; z-index:1}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
+.rollrow{display:flex; align-items:center; gap:8px; margin:2px 0 10px}
+.rolllbl{margin:0; flex:0 0 auto}
+.rollin{flex:1; min-width:0; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; font-size:13px; background:#fff; outline:none}
 .docrow{display:flex; align-items:stretch; gap:10px; margin-bottom:16px; width:100%}
 .docrow img{flex:0 0 auto; width:32vw; max-width:120px; min-width:84px; height:auto; object-fit:cover; border-radius:12px; display:block; cursor:pointer}
 .docnote{flex:1; min-width:0; box-sizing:border-box; min-height:120px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14px; line-height:1.7; background:#fff; resize:vertical; font-family:inherit; align-self:stretch}
@@ -793,7 +796,8 @@ function renderSessions() {
         '<input type="date" data-f="date" value="' + esc(s.date || '') + '">' +
         '<button class="cal" data-act="calSess" aria-label="أضف الجلسة للتقويم">' + calIcon + '</button>' +
         '<button class="del" data-act="delSess" aria-label="حذف الجلسة">×</button></div>' +
-      '<div class="b"><div class="lbl">ما تم فيها من دفاع</div>' +
+      '<div class="b"><div class="rollrow"><span class="lbl rolllbl">الرول</span><input type="text" data-f="roll" placeholder="رقم الرول" value="' + esc(s.roll || '') + '" class="rollin"></div>' +
+        '<div class="lbl">ما تم فيها من دفاع</div>' +
         '<textarea data-f="done" rows="2" placeholder="اكتب اللي حصل في الجلسة">' + esc(s.done || '') + '</textarea>' +
         '<div class="lbl">القرار</div>' +
         '<textarea data-f="decision" rows="2" placeholder="اكتب قرار المحكمة">' + esc(s.decision || '') + '</textarea>' +
@@ -1422,7 +1426,7 @@ function isoShift(iso, n) {
 function sessionEvent(c, s) {
   return { uid: 'sess-' + s.id, date: s.date,
     summary: 'جلسة ' + caseLabel(c) + (c.court ? ' — ' + c.court : ''),
-    description: (s.date ? 'التاريخ: ' + fmtD(s.date) + '\n' : '') + caseInfo(c) + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.decision ? '\nالقرار: ' + s.decision : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
+    description: (s.date ? 'التاريخ: ' + fmtD(s.date) + '\n' : '') + caseInfo(c) + (s.roll ? '\nالرول: ' + s.roll : '') + (s.done ? '\nما تم فيها: ' + s.done : '') + (s.decision ? '\nالقرار: ' + s.decision : '') + (s.notes ? '\nملاحظات: ' + s.notes : ''),
     alarm: s.remId ? 'P1D' : '',
     location: [c.venue || c.court, c.floor ? 'الدور ' + c.floor : '', c.hall ? 'قاعة ' + c.hall : ''].filter(Boolean).join(' — ') || c.court || '' };
 }
@@ -1768,6 +1772,7 @@ async function pdfRenderCase(c) {
   for (const s of sessions) {
     need(120);
     para('جلسة ' + fmtD(s.date), 23, true);
+    para('الرول: ' + (s.roll || '—'), 20, false);
     para('ما تم فيها من دفاع: ' + (s.done || '—'), 20, false);
     para('القرار: ' + (s.decision || '—'), 20, false);
     para('ملاحظات: ' + (s.notes || '—'), 20, false);
@@ -2335,8 +2340,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v77';
-const APP_VERSION = 77;
+const BUILD = 'lawcases-v78';
+const APP_VERSION = 78;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
