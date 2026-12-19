@@ -192,6 +192,7 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .cal:active{opacity:.6}
 .mini{font-size:12px; color:var(--ink-2); line-height:1.9}
 html, body{overscroll-behavior-y: none; overscroll-behavior-x: contain}
+html.allowptr, html.allowptr body{overscroll-behavior-y: auto}
 .btns{display:flex; gap:8px; margin-top:10px}
 .btns button{flex:1; border:1px solid #e0d3da; background:#fff; border-radius:10px; padding:11px; font-size:13px; cursor:pointer}
 .btns.col{flex-direction:column}
@@ -799,6 +800,7 @@ function openCase(id) {
   renderSessions(); renderActions(); renderDocs(); renderFiles(); renderCaseRems(); decorateDates($('#sheet'));
   window.scrollTo(0, 0);
   saveNav();
+  syncPtr();
   assertSpareLater();
 }
 function autoGrow(t) { if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = Math.max(30, t.scrollHeight) + 'px'; } }
@@ -1088,6 +1090,7 @@ function showView(id) {
   ['#home', '#sheet', '#reminders', '#settings', '#dayView'].forEach(sel => { const el = $(sel); if (el) el.hidden = (sel !== id); });
   window.scrollTo(0, 0);
   saveNav();
+  syncPtr();
 }
 $('#openToday').addEventListener('click', () => { navPush(); showView('#dayView'); paintDaySeg(); paintDayList(); });
 $('#backDay').addEventListener('click', () => { navBack(); });
@@ -1493,6 +1496,12 @@ function diagStep(tag) {
     el.style.display = 'block';
   } catch (e) {}
 }
+function syncPtr() {
+  try {
+    const onHome = (typeof navTop === 'function') ? !navTop() : true;
+    document.documentElement.classList.toggle('allowptr', !!onHome);
+  } catch (e) {}
+}
 let __lcPtY = null;
 document.addEventListener('touchstart', function (e) {
   __lcPtY = (e.touches && e.touches.length === 1) ? e.touches[0].clientY : null;
@@ -1500,6 +1509,7 @@ document.addEventListener('touchstart', function (e) {
 document.addEventListener('touchmove', function (e) {
   if (__lcPtY == null || !e.touches || e.touches.length !== 1) return;
   const dy = e.touches[0].clientY - __lcPtY;
+  if (document.documentElement.classList.contains('allowptr')) return;
   const y = window.scrollY || document.documentElement.scrollTop || 0;
   if (y <= 0 && dy > 8 && e.cancelable) { e.preventDefault(); }
 }, { passive: false });
@@ -2469,8 +2479,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v95';
-const APP_VERSION = 95;
+const BUILD = 'lawcases-v96';
+const APP_VERSION = 96;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
@@ -3274,6 +3284,7 @@ function applyFs(v) {
   let __restored = false;
   try { __restored = restoreNav(); } catch (e) { __restored = false; }
   if (!__restored) { renderHome(); }
+  syncPtr();
   window.__lcReady = true;
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   spaceWarning();
