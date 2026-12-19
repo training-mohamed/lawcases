@@ -1463,7 +1463,9 @@ const calIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" str
 /* ---------- in-app date picker (dd/mm/yyyy, never the phone's) ---------- */
 let dpEl = null;
 let dpKeepY = null;
+const LC_DIAG_ON = (function () { try { return /[?&]diag=1/.test(location.search) || localStorage.getItem('lc.diag') === '1'; } catch (e) { return false; } })();
 function diagStep(tag) {
+  if (!LC_DIAG_ON) return;
   try {
     const el = document.getElementById('scrollDiag');
     if (!el) return;
@@ -2408,8 +2410,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v86';
-const APP_VERSION = 86;
+const BUILD = 'lawcases-v87';
+const APP_VERSION = 87;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
