@@ -2013,7 +2013,7 @@ async function pdfBuildCase(c) {
       } catch (e) { txt = null; }
       if (txt && txt.trim()) {
         imgs.push(pdfInfoPage('مستند Word: ' + nm, ['نص المستند متضمن في الصفحات اللي بعده.', 'الحجم: ' + fileSize(f.size || 0)]));
-        for (const p of pdfTextPages(nm, txt)) imgs.push(p);
+        for (const p of pdfTextPages(nm, txt)) imgs.push(pdfJpegFromCanvas(p));
         continue;
       }
       try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
@@ -2028,7 +2028,7 @@ async function pdfBuildCase(c) {
       } catch (e) { txt = null; }
       if (txt && txt.trim()) {
         imgs.push(pdfInfoPage('ملف Excel: ' + nm, ['خلايا الشيت متضمنة كجدول نصي في الصفحات اللي بعده.', 'الحجم: ' + fileSize(f.size || 0)]));
-        for (const p of pdfTextPages(nm, txt)) imgs.push(p);
+        for (const p of pdfTextPages(nm, txt)) imgs.push(pdfJpegFromCanvas(p));
         continue;
       }
       try { att.push({ name: nm, mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
@@ -2040,7 +2040,7 @@ async function pdfBuildCase(c) {
       try { txt = new TextDecoder().decode(pdfDataBytes(f.data)); } catch (e) { txt = ''; }
       if (txt.trim()) {
         imgs.push(pdfInfoPage('مستند نصي: ' + nm, ['النص متضمن في الصفحات اللي بعده.', 'الحجم: ' + fileSize(f.size || 0)]));
-        for (const p of pdfTextPages(nm, txt)) imgs.push(p);
+        for (const p of pdfTextPages(nm, txt)) imgs.push(pdfJpegFromCanvas(p));
         continue;
       }
     }
@@ -2084,8 +2084,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v68';
-const APP_VERSION = 68;
+const BUILD = 'lawcases-v69';
+const APP_VERSION = 69;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
