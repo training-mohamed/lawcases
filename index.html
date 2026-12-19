@@ -1661,7 +1661,16 @@ async function pdfRenderCase(c) {
   head('المستندات');
   const files = c.files || [];
   if (!files.length) para('مفيش مستندات مرفقة.', 20, false, '#666');
-  for (const f of files) { need(50); para((f.name || 'مستند') + ' — ' + fileExt(f.name, f.type) + (f.size ? ' — ' + fileSize(f.size) : ''), 20, false); y += 6; }
+  for (const f of files) {
+    need(50);
+    let st = '';
+    if (!f.data) st = ' — الأصل مش محفوظ جوه التطبيق، فمش متضمن في الـ PDF';
+    else if (pdfFileIsImage(f)) st = ' — متضمن كصفحة صورة في آخر الملف';
+    else st = ' — أصل الملف متضمن كمرفق جوه الـ PDF (من مرفقات الملف)';
+    para((f.name || 'مستند') + ' — ' + fileExt(f.name, f.type) + (f.size ? ' — ' + fileSize(f.size) : '') + st, 19, false);
+    y += 6;
+  }
+  if (files.length) { y += 6; para('ملاحظة: الصور بتتطبع كصفحات. ملفات PDF والملفات التانية أصلها متخزن جوه الـ PDF نفسه كمرفقات، لأن التطبيق مش بيعيد رسم صفحاتها.', 17, false, '#777'); }
   head('صور المستندات');
   const docs = c.docs || [];
   if (!docs.length) para('مفيش صور مستندات.', 20, false, '#666');
@@ -1707,17 +1716,29 @@ function pdfJpegFromCanvas(cv) {
   for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
   return { bytes: bytes, w: cv.width, h: cv.height };
 }
-function pdfAssemble(imgs) {
+function pdfEscName(s) { return String(s || 'file').split('(').join('').split(')').join('').split(String.fromCharCode(10)).join(' '); }
+function pdfAssemble(imgs, files) {
   const enc = new TextEncoder();
   const parts = []; let total = 0; const off = {};
   function add(x) { const b = (typeof x === 'string') ? enc.encode(x) : x; parts.push(b); total += b.length; }
   add('%PDF-1.4' + String.fromCharCode(10));
   add(new Uint8Array([37, 226, 227, 207, 211, 10]));
   const n = imgs.length;
+  const att = files || [];
+  const m = att.length;
   const pO = function (i) { return 3 + i * 3; };
   const cO = function (i) { return 4 + i * 3; };
   const gO = function (i) { return 5 + i * 3; };
-  off[1] = total; add('1 0 obj' + String.fromCharCode(10) + '<< /Type /Catalog /Pages 2 0 R >>' + String.fromCharCode(10) + 'endobj' + String.fromCharCode(10));
+  const base = 3 + n * 3;
+  const sO = function (i) { return base + i * 2; };
+  const eO = function (i) { return base + i * 2 + 1; };
+  let names = '';
+  if (m) {
+    const arr = [];
+    for (let i = 0; i < m; i++) arr.push('(' + pdfEscName(att[i].name) + ') ' + sO(i) + ' 0 R');
+    names = ' /Names << /EmbeddedFiles << /Names [' + arr.join(' ') + '] >> >>';
+  }
+  off[1] = total; add('1 0 obj' + String.fromCharCode(10) + '<< /Type /Catalog /Pages 2 0 R' + names + ' >>' + String.fromCharCode(10) + 'endobj' + String.fromCharCode(10));
   const kids = [];
   for (let i = 0; i < n; i++) kids.push(pO(i) + ' 0 R');
   off[2] = total; add('2 0 obj' + String.fromCharCode(10) + '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>' + String.fromCharCode(10) + 'endobj' + String.fromCharCode(10));
@@ -1735,13 +1756,36 @@ function pdfAssemble(imgs) {
     add(im.bytes);
     add(NL + 'endstream' + NL + 'endobj' + NL);
   }
+  for (let i = 0; i < m; i++) {
+    const f = att[i];
+    const nm = pdfEscName(f.name);
+    const sub = String(f.mime || 'application/octet-stream').split('/').join('#2F');
+    off[sO(i)] = total;
+    add(sO(i) + ' 0 obj' + NL + '<< /Type /Filespec /F (' + nm + ') /UF (' + nm + ') /EF << /F ' + eO(i) + ' 0 R >> >>' + NL + 'endobj' + NL);
+    off[eO(i)] = total;
+    add(eO(i) + ' 0 obj' + NL + '<< /Type /EmbeddedFile /Subtype /' + sub + ' /Length ' + f.bytes.length + ' >>' + NL + 'stream' + NL);
+    add(f.bytes);
+    add(NL + 'endstream' + NL + 'endobj' + NL);
+  }
   const xrefStart = total;
-  const size = 3 + n * 3;
+  const size = 3 + n * 3 + m * 2;
   let xref = 'xref' + NL + '0 ' + size + NL + '0000000000 65535 f ' + NL;
   for (let k = 1; k < size; k++) xref += String(off[k]).padStart(10, '0') + ' 00000 n ' + NL;
   add(xref);
   add('trailer' + NL + '<< /Size ' + size + ' /Root 1 0 R >>' + NL + 'startxref' + NL + xrefStart + NL + '%%EOF' + NL);
   return new Blob(parts, { type: 'application/pdf' });
+}
+function pdfDataBytes(data) {
+  const b = atob(String(data || '').split(',')[1] || '');
+  const bytes = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
+  return bytes;
+}
+function pdfFileIsImage(f) {
+  const ty = String((f && f.type) || '');
+  if (ty.indexOf('image/') === 0) return true;
+  const nm = String((f && f.name) || '').toLowerCase();
+  return nm.indexOf('.jpg') !== -1 || nm.indexOf('.jpeg') !== -1 || nm.indexOf('.png') !== -1 || nm.indexOf('.webp') !== -1;
 }
 async function pdfBuildCase(c) {
   const pages = await pdfRenderCase(c);
@@ -1750,7 +1794,17 @@ async function pdfBuildCase(c) {
     const im = await pdfPhotoImage(p);
     if (im) imgs.push(im);
   }
-  return pdfAssemble(imgs);
+  const att = [];
+  for (const f of (c.files || [])) {
+    if (!f || !f.data) continue;
+    if (pdfFileIsImage(f)) {
+      const im = await pdfPhotoImage({ data: f.data, note: 'مستند: ' + (f.name || '') });
+      if (im) imgs.push(im);
+      continue;
+    }
+    try { att.push({ name: f.name || 'document', mime: f.type || 'application/octet-stream', bytes: pdfDataBytes(f.data) }); } catch (e) {}
+  }
+  return pdfAssemble(imgs, att);
 }
 async function pdfCaseAction(share) {
   const c = cur(); if (!c) return;
@@ -1787,8 +1841,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v64';
-const APP_VERSION = 64;
+const BUILD = 'lawcases-v65';
+const APP_VERSION = 65;
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
   box.textContent = 'الإصدار ' + APP_VERSION + ' · مشاركة الملفات: ' + (canShare ? 'مدعومة' : 'غير مدعومة على المتصفح ده');
