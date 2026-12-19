@@ -141,6 +141,8 @@ input,textarea,button{font-family:inherit; font-size:inherit; color:inherit}
 .dt input.dtv::placeholder{color:#9a9a9a; font-size:11.5px}
 .dt .dti{pointer-events:auto; cursor:pointer; z-index:2}
 .buildline{text-align:center; font-size:11px; color:#9a9a9a; padding:16px 0 92px; letter-spacing:.3px}
+.pdfprog{position:fixed; left:0; right:0; bottom:0; z-index:600; background:rgba(21,21,21,.92); color:#fff; font-size:13px; padding:12px 14px; text-align:center; line-height:1.6; display:none}
+.pdfprog.on{display:block}
 .scrolldiag{position:fixed; left:0; right:0; bottom:0; z-index:400; background:rgba(255,255,255,.92); color:#666; font-size:10.5px; line-height:1.5; padding:2px 6px; text-align:center; border-top:1px solid #eee; pointer-events:none; display:none}
 .rollrow{display:flex; align-items:center; gap:8px; margin:2px 0 10px}
 .rolllbl{margin:0; flex:0 0 auto}
@@ -302,6 +304,7 @@ html[dir="ltr"] .brand h1{letter-spacing:0}
   </div>
   <div class="buildline" id="buildLine"></div>
   <div class="scrolldiag" id="scrollDiag"></div>
+  <div class="pdfprog" id="pdfProg"></div>
   <button class="fab" id="fab" aria-label="إضافة قضية">+</button>
 </section>
 
@@ -2304,16 +2307,34 @@ function pdfFileIsImage(f) {
   const nm = String((f && f.name) || '').toLowerCase();
   return nm.indexOf('.jpg') !== -1 || nm.indexOf('.jpeg') !== -1 || nm.indexOf('.png') !== -1 || nm.indexOf('.webp') !== -1;
 }
-async function pdfBuildCase(c) {
+function pdfProg(txt) {
+  try {
+    const el = document.getElementById('pdfProg');
+    if (!el) return;
+    if (!txt) { el.className = 'pdfprog'; el.textContent = ''; return; }
+    el.className = 'pdfprog on';
+    el.textContent = txt;
+  } catch (e) {}
+}
+async function pdfBuildCase(c, onProgress) {
+  const prog = function (msg) { try { if (onProgress) onProgress(msg); } catch (e) {} };
   const pages = await pdfRenderCase(c);
   const imgs = pages.map(pdfJpegFromCanvas);
+  const totalDocs = (c.docs || []).length;
+  let doneDocs = 0;
   for (const p of (c.docs || [])) {
+    doneDocs++;
+    prog('بنجهز الصور: ' + doneDocs + ' من ' + totalDocs);
     const im = await pdfPhotoImage(p);
     if (im) imgs.push(im);
   }
   const att = [];
+  const totalFiles = (c.files || []).length;
+  let doneFiles = 0;
   for (const f of (c.files || [])) {
     if (!f) continue;
+    doneFiles++;
+    prog('بنجهز المستندات: ' + doneFiles + ' من ' + totalFiles);
     const nm = f.name || 'مستند';
     const ty = String(f.type || '');
     const lower = nm.toLowerCase();
@@ -2383,7 +2404,9 @@ async function pdfCaseAction(share) {
   const old = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'بيتجهز…'; }
   try {
-    const blob = await pdfBuildCase(c);
+    pdfProg('بيتجهز ملف الـ PDF…');
+    const blob = await pdfBuildCase(c, function (msg) { pdfProg(msg); });
+    pdfProg('بنكتب الملف…');
     const name = pdfSafeName(c);
     const f = new File([blob], name, { type: 'application/pdf' });
     if (share && navigator.canShare && navigator.canShare({ files: [f] })) {
@@ -2395,6 +2418,7 @@ async function pdfCaseAction(share) {
   } catch (e) {
     alert('مقدرتش أطلع ملف PDF. جرّب تاني.');
   } finally {
+    pdfProg('');
     if (btn) { btn.disabled = false; btn.textContent = old; }
   }
 }
@@ -2412,8 +2436,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v88';
-const APP_VERSION = 88;
+const BUILD = 'lawcases-v89';
+const APP_VERSION = 89;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
