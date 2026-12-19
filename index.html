@@ -2437,8 +2437,8 @@ $('#casePdfShare').addEventListener('click', function () { pdfCaseAction(true); 
 $('#casePdfSave').addEventListener('click', function () { pdfCaseAction(false); });
 
 /* ---------- backup / restore ---------- */
-const BUILD = 'lawcases-v90';
-const APP_VERSION = 90;
+const BUILD = 'lawcases-v91';
+const APP_VERSION = 91;
 try { const _bl = document.getElementById('buildLine'); if (_bl) { _bl.textContent = 'الإصدار ' + APP_VERSION; } } catch (e) {}
 function diagLine(canShare) {
   const box = $('#diag'); if (!box) return;
@@ -2737,6 +2737,45 @@ function driveErrText(e) {
   return 'الملفات على تليفونك زي ما هي.' + (e && e.message ? '\n(' + e.message + ')' : '');
 }
 
+function shrinkImg(dataUrl, maxDim, q) {
+  return new Promise(function (res) {
+    try {
+      const im = new Image();
+      im.onload = function () {
+        try {
+          const w0 = im.width, h0 = im.height;
+          const sc = Math.min(1, maxDim / Math.max(w0, h0));
+          const w = Math.max(1, Math.round(w0 * sc)), h = Math.max(1, Math.round(h0 * sc));
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(im, 0, 0, w, h);
+          res(cv.toDataURL('image/jpeg', q));
+        } catch (e) { res(dataUrl); }
+      };
+      im.onerror = function () { res(dataUrl); };
+      im.src = dataUrl;
+    } catch (e) { res(dataUrl); }
+  });
+}
+async function driveCompactCases() {
+  const out = [];
+  for (const c of cases) {
+    const cc = Object.assign({}, c);
+    const src = c.docs || [];
+    cc.docs = [];
+    for (const d of src) {
+      const nd = Object.assign({}, d);
+      if (nd.data && String(nd.data).indexOf('data:image/') === 0) {
+        nd.data = await shrinkImg(nd.data, 1100, 0.72);
+      }
+      cc.docs.push(nd);
+    }
+    out.push(cc);
+  }
+  return out;
+}
 async function driveBackupNow() {
   if (!navigator.onLine) { alert('مفيش نت دلوقتي.\nالنسخة على درايف محتاجة نت — الملفات على تليفونك شغالة زي ما هي.'); return; }
   if (driveBusy) return;
@@ -2745,11 +2784,13 @@ async function driveBackupNow() {
     await driveConnect(false);
     const folderId = await driveFolder();
     const name = DRIVE_FILE_NAME;
-    const payload = { app: 'lawcases', v: 1, at: new Date().toISOString(), cases: cases };
-    await driveUpload(name, folderId, JSON.stringify(payload));
+    const compact = await driveCompactCases();
+    const payload = { app: 'lawcases', v: 1, at: new Date().toISOString(), compact: true, cases: compact };
+    const jsonText = JSON.stringify(payload);
+    await driveUpload(name, folderId, jsonText);
     lsSet(DRIVE_SYNC_KEY + driveAccount.sub, String(Date.now()));
     driveBusy = false; driveRender(); backupDone();
-    alert('اتعملت نسخة على درايف في فولدر «' + DRIVE_FOLDER_NAME + '».\n' + name + '\n\nالحساب: ' + driveAccount.email);
+    alert('اتعملت نسخة على درايف في فولدر «' + DRIVE_FOLDER_NAME + '».\n' + name + '\nحجم النسخة: ' + (Math.round(jsonText.length / 104857.6) / 10) + ' م.ب\n\nالحساب: ' + driveAccount.email);
   } catch (e) {
     driveBusy = false; driveRender();
     alert('مقدرتش أعمل النسخة على درايف.\n' + driveErrText(e));
